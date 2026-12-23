@@ -38,6 +38,27 @@ def scrub(v):
     return "" if COORD_PAIR.fullmatch(v) else PHONE.sub("[전화 지움]", EMAIL.sub("[메일 지움]", v))
 
 
+_ROLE = r"교장|교감|원장|원감|이사장|설립자|교육장|교육감|관장|센터장|소장|회장|강사|교사|교수|장학사|장학관|주무관|팀장|과장|담당자?|선생님?|훈장"
+ROLE_NAME = re.compile(rf"(?P<a>(?:{_ROLE})(?:\s*[:：(]\s*|\s+))(?P<n>[가-힣]{{3}})(?![가-힣])|(?<![가-힣])(?P<m>[가-힣]{{3}})(?P<b>\s*[(]?\s*(?:{_ROLE})(?![가-힣]))")
+MOVE = re.compile(r"취임|부임|이임|퇴임|정년|승진|전보|발령|(?:초대|제?\s*\d+\s*대).{0,12}(?:교장|원장|이사장|관장)")
+NOT_NAME = re.compile(r"선생님|선생의|(?:으로|에게|에서|부터|까지|이다|하는|하기|연수|대상|모집|안내|과정|교육|문의|추천|연락|회의|공모|협의|직무|신규|학교|학년)$|^(?:전문|담임|보건|상담|영양|사서|초등|중등|유아|기간|시간|외부|내부|원어|방과|학부|현직|신임|주임)")
+TITLE = re.compile(r"도서명|책\s*제목|서명|저작|작품|자료명")
+
+
+def scrub_names(v, col=""):
+    """글 속 '교장 홍길동', '강사: 홍길동' 과 취임, 부임 줄의 사람 이름을 지운다. 책 제목 칸은 두고, 애매하면 이름으로 본다."""
+    if not isinstance(v, str) or not v or TITLE.search(str(col)):
+        return v
+    hit = lambda w: personal.is_name(w) and not NOT_NAME.search(w)  # noqa: E731
+    if MOVE.search(v):
+        v = re.sub(r"(?<![가-힣])[가-힣]{3}(?![가-힣])", lambda m: personal.GONE if hit(m[0]) else m[0], v)
+
+    def sub(m):
+        w = m["n"] or m["m"]
+        return (m["a"] or "") + personal.GONE + (m["b"] or "") if hit(w) else m[0]
+    return ROLE_NAME.sub(sub, v)
+
+
 def scrub_mail(v):
     """해외 표: 전자우편만 지운다(국내 전화 꼴은 코드 값과 헷갈린다)."""
     return EMAIL.sub("[메일 지움]", v) if "@" in v else v
@@ -110,7 +131,7 @@ def clean(rows, pk, name=""):
     if PEOPLE.search(name) and "합성데이터" not in name:
         return [], cols, 0, "사람마다 한 줄인 자료로 보임"
     keep = [c for c in cols if not DROP.search(str(c)) and not wordy(rows, c)]
-    out = [{k: scrub(r.get(k, "")) for k in keep} for r in rows]
+    out = [{k: scrub_names(scrub(r.get(k, "")), k) for k in keep} for r in rows]
     out, gone, why = personal.apply("portal_files", pk, out)
     if why:
         return [], cols, 0, why

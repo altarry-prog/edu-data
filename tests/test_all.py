@@ -64,6 +64,13 @@ class Clean(unittest.TestCase):
         self.assertTrue(clean.clean([{"가": "나"}], "1", "하남시 묻고답하기 정보")[3])
         self.assertFalse(clean.clean([{"가": "나"}], "1", "이용자별 도서대출정보_합성데이터")[3])
 
+    def test_names_in_text(self):
+        for v in ("제3대 홍길동 교장 취임", "교장 홍길동", "강사: 홍길동 / 재료비", "홍길동 선생님"):
+            self.assertNotIn("홍길동", clean.scrub_names(v))
+        for v in ("교장선생님 말씀", "전문 강사 등으로", "학교 설립 인가"):
+            self.assertEqual(clean.scrub_names(v), v)
+        self.assertEqual(clean.scrub_names("강사 홍길동", "도서명"), "강사 홍길동")
+
     def test_mask_low_and_partner(self):
         out, n = clean.mask_small([{"학교명": "가초", "남학생수": "40", "여학생수": "5", "학생수": "45", "학급수": "3"}])
         self.assertEqual(out[0], {"학교명": "가초", "남학생수": "가림", "여학생수": "<10", "학생수": "45", "학급수": "3"})
