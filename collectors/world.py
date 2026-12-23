@@ -15,6 +15,7 @@ import csv
 import datetime as dt
 import gzip
 import io
+import itertools
 import json
 import os
 import re
@@ -30,8 +31,8 @@ import clean  # noqa: E402
 import release  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-SMALL = 1024 * 1024              # 묶은 뒤 이보다 크면 Release 로
-SOURCE_FULL = 25 * 1024 * 1024   # 원천 하나가 저장소 본문에 쓰는 자리. 차면 그 뒤는 모두 Release 로
+SMALL = 100 * 1024              # 묶은 뒤 이보다 크면 Release 로
+SOURCE_FULL = 5 * 1024 * 1024   # 원천 하나가 저장소 본문에 쓰는 자리. 차면 그 뒤는 모두 Release 로
 RAW_MAX = 500 * 1024 * 1024
 RETRY_DAYS = 7
 CAT = ["id", "제목", "갱신일", "이용조건", "주소", "상태", "줄", "크기", "자리", "뺀 칸", "가린 칸", "비고", "수집일"]
@@ -40,7 +41,13 @@ EDU = re.compile(r"educat|school|pupil|student|teacher|kindergarten|early childh
 DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|\bfax\b|e-?mail|courriel|latitude|longitude|coordonn|coordinates|coord_?[xy]|g[ée]o_?(?:point|loc|shape)|^position$|^lat$|^lon$|^lng$|"
                   r"principal_?name|head_?(?:teacher|name)|contact|nom_(?:du_)?(?:chef|directeur|responsable)|telefoon|^x$|^y$|"
                   r"pr[ée]nom|^nom$|^nom_(?:de_famille|naissance|usage)|nom_pr[ée]|first_?name|last_?name|surname|full_?name|orcid|idref|auteur|laur[ée]at|"
-                  r"charg[ée]_de|voornaam|achternaam|校長|校长|負責人|聯絡|電話|傳真|經度|緯度|supervisor|chairman", re.I)
+                  r"charg[ée]_de|voornaam|achternaam|校長|校长|負責人|聯絡|電話|傳真|經度|緯度|supervisor|chairman|"
+                  r"(?<![a-z])phone|faxnumm|^mail(?:_|$)|_mail$|传真|电话|联络|联系(?:人|电话)|负责人|经度|纬度|姓名|主持人|供應商名稱|^latlng$|^long$|"
+                  r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$", re.I)
+FAMILY = re.compile(r"^(?:father|mother|p[èe]re|m[èe]re|vader|moeder|父親|母親)(?:['_ ]?s?[_ ]?name)?$", re.I)   # 부모 이름 칸이 있으면 사람마다 한 줄인 자료
+# 칸 이름이 그냥 name 이어도 값이 사람 이름 꼴이면 뺀다: 'Mr. PANG Chor-fu', 'Abbott, Arthur', 'HO Yin-ping', 'Nelly DUPONT'
+PERSON = re.compile(r"^(?:(?:The )?(?:Hon|Dr|Mr|Mrs|Ms|Miss|Prof|Professor|Rev|Sir|Mme|Mlle)\b\.? ?\S+.{0,40}|[A-Z][A-Za-z'-]+, (?:[A-Z][a-z]+|[A-Z]\.?)(?: [A-Z][a-z.]*)*(?:\|.*)?|"
+                    r"[A-Z]{2,}(?: [A-Z]{2,})? [A-Z][a-z]+-[a-z]+.{0,20}|[A-Z][a-zéèëïöü'-]+ [A-ZÉÈ'-]{3,})$")
 KID = re.compile(r"pupil|student|enrol|headcount|[ée]l[èe]ves?|effectif|[ée]tudiant|apprenti|candidat|leerling|studenten|inschrij|gediplom|aantal|"
                  r"admis|pr[ée]sents|inscrits", re.I)
 KID_NOT = re.compile(r"taux|pour_?cent|percent|rate|ratio|pct|code|year|ann[ée]e|teacher|enseignant|libell|name|naam|nom_|type|indice|ips|moyen|average|class(?:e|es)$|valeur_ajout", re.I)
@@ -410,16 +417,42 @@ OPEN = re.compile(r"ouverte|open|cc[ -]?by|cc[ -]?0|cc zero|creative commons (?:
 CLOSED = re.compile(r"\bnc\b|\bnd\b|non-?commercial|no ?deriv|not open|other \(not", re.I)
 
 
-def tidy(b, sep=",", org=False):
+NAMEISH = re.compile(r"name|\bnom|person|member|winner|awardee|teacher|author|staff|porteur|r[ée]f[ée]rent", re.I)   # 지명("Carlingford, Co Louth")과 헷갈려 이런 칸만 값을 본다
+
+
+def people_cols(cols, rows):
+    """값의 절반 넘게 사람 이름 꼴인 칸 번호(서로 다른 값 8개부터 본다)."""
+    out = set()
+    for i in (i for i, c in enumerate(cols) if NAMEISH.search(c)):
+        v = {r[i].strip() for r in rows if i < len(r) and r[i].strip()}
+        if len(v) >= 8 and sum(bool(PERSON.match(x)) for x in v) > len(v) / 2:
+            out.add(i)
+    return out
+
+
+def encoding(b, alt=()):
+    """앞 20만 바이트로 글자 틀을 고른다. alt 는 그 원천이 쓰는 옛 틀(대만과 홍콩의 big5 등)."""
+    if b[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return "utf-16"
+    for enc in ("utf-8-sig", *alt):
+        try:
+            b[:200000].decode(enc, "strict")
+            return enc
+        except UnicodeDecodeError as e:
+            if len(b) > 200000 and e.start > 199990:
+                return enc
+    return "cp1252"
+
+
+CHINESE = {"hongkong": ("big5hkscs", "gb18030"), "taiwan": ("big5hkscs", "gb18030")}
+
+
+def tidy(b, sep=",", org=False, alt=()):
     """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다."""
     head = b[:4000].lstrip().lower()
     if head.startswith((b"<!doctype", b"<html", b"<?xml", b"%pdf", b"pk\x03\x04")):
         raise RuntimeError("표가 아닌 것이 옴")
-    try:
-        b[:200000].decode("utf-8", "strict")
-        enc = "utf-8-sig"
-    except UnicodeDecodeError as e:
-        enc = "utf-8-sig" if e.start > 199990 else "cp1252"
+    enc = encoding(b, alt)
     if sep is None:
         line = b[:20000].decode(enc, "replace").split("\n")[0]
         sep = max(",;\t|", key=line.count)
@@ -427,13 +460,17 @@ def tidy(b, sep=",", org=False):
     cols = next(rd, [])
     if len(cols) < 2:
         raise RuntimeError("칸이 하나뿐")
-    keep = [i for i, c in enumerate(cols) if not DROP.search(c.strip())]
+    if any(FAMILY.match(c.strip()) for c in cols):
+        raise Skip("사람마다 한 줄인 자료로 보임")
+    first = list(itertools.islice(rd, 300))
+    names = people_cols(cols, first)
+    keep = [i for i, c in enumerate(cols) if i not in names and not DROP.search(c.strip())]
     kid = [n for n, i in enumerate(keep) if org and KID.search(cols[i]) and not KID_NOT.search(cols[i])]
     out, lines, hid = io.BytesIO(), 0, 0
     with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9 if len(b) < 5e7 else 6) as g, io.TextIOWrapper(g, encoding="utf-8", newline="") as t:
         w = csv.writer(t)
         w.writerow([cols[i] for i in keep])
-        for r in rd:
+        for r in itertools.chain(first, rd):
             if not r:
                 continue
             r = [clean.scrub_mail(r[i]) if i < len(r) else "" for i in keep]
@@ -488,6 +525,13 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
         r.update({k: x[k] for k in ("id", "제목", "갱신일", "주소")}, 이용조건=x["이용조건"] or lic)
         f = os.path.join(out, re.sub(r"[^\w.-]", "_", x["id"])[:120] + ".csv.gz")
         rows.append(r)
+        if r["상태"] == "성공" and r["자리"] == "본문" and os.path.exists(f) and (int(r["크기"] or 0) > SMALL or size + int(r["크기"] or 0) > SOURCE_FULL):
+            try:   # 앞서 본문에 둔 큰 표는 다시 받지 않고 그대로 Release 로 옮긴다
+                with open(f, "rb") as h:
+                    r["자리"] = put(f"world-{name}", os.path.basename(f), h.read())
+                os.remove(f)
+            except Exception as e:  # noqa: BLE001  다음 실행에 다시
+                log(f"[{name}] 못 옮김 {x['id'][:40]} {str(e)[:80]}")
         size += int(r["크기"] or 0) if r["상태"] == "성공" and r["자리"] == "본문" else 0
         recent = r["수집일"] and (dt.date.fromisoformat(today) - dt.date.fromisoformat(r["수집일"])).days < RETRY_DAYS
         if (same and r["상태"] == "성공" and (os.path.exists(f) or r["자리"].startswith("http"))) or (same and r["상태"] == "목록만") or (same and r["상태"] == "실패" and recent):
@@ -507,7 +551,7 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
         try:
             if x["이용조건"] and (CLOSED.search(x["이용조건"]) or not OPEN.search(x["이용조건"])):
                 raise Skip("이용조건이 열려 있지 않음")
-            z, lines, gone, hid = tidy(x["load"](), x["sep"], org)
+            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()))
             if len(z) > SMALL or size + len(z) > SOURCE_FULL:
                 where = put(f"world-{name}", os.path.basename(f), z)
                 if os.path.exists(f):
