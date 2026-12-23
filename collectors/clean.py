@@ -1,0 +1,159 @@
+"""공개 저장소에 올리기 전 정리: 연락처, 좌표, 사람 이름 칸 빼기와 학생 수 10명 미만 가리기.
+
+- 칸 이름 규칙은 gov-lib-data culture_api 와 personal.py 를 따른다. 좌표는 시설 종류와 관계없이 늘 뺀다(edu-data 규칙).
+- 학생 수 칸의 1~9 는 '<10' 으로 바꾼다. 같은 줄이나 합계 줄에서 빼기로 알아낼 수 있으면 그다음으로 작은 칸도 '가림' 으로 바꾼다.
+"""
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import personal  # noqa: E402
+
+CONTACT = r"tel|tlphn|tlno|phone|fax|전화|팩스|연락처|contact|e-?mail|이메일|메일주소"
+COORD = r"위도|경도|좌표|^lat|^lon|^lng|latitude|longitude|mapx|mapy|crdnt|wgs84|^x$|^y$|_x$|_y$|_lat$|_lon$"
+PERSON = r"대표자|설립자(명|성명)|담당자|관리자명|성명|작성자|등록자|신청자|원장명|교장명|학교장|관장명|강사|교수명|학생명|학번|수험번호|저자명|rprsv|charger|owner|책임자|게시자|질문자|답변자|신청인$|신청자"
+POST = r"게시(?:물|글)?\s*내용|본문|댓글|답변"   # 게시글 본문에는 담당자 이름과 전화가 섞여 있다
+DROP = re.compile(f"{CONTACT}|{COORD}|{PERSON}|{POST}", re.I)
+PEOPLE = re.compile(r"묻고\s*답하기|질의\s*응답|민원|댓글|이용자별|회원\s*정보|신청자|신청\s*정보|참여자\s*(?:명단|정보)|상담\s*(?:신청|내역|글)")
+LONG = 300   # 글자 수 평균이 이보다 길면 게시글 본문으로 보고 뺀다
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+PHONE = re.compile(r"(?<![0-9])(?:0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}|0(?:2|[3-6][1-5]|1[016789]|70|50[0-9]?)[-.)\s]{0,2}[0-9]{3,4}[-.\s][0-9]{4}(?![0-9])|1[568][0-9]{2}-[0-9]{4}(?![0-9])|010[2-9][0-9]{7}(?![0-9]))")
+COORD_PAIR = re.compile(r"\s*(?:12[4-9]|13[0-2]|3[3-9])\.\d{4,}\s*,\s*(?:12[4-9]|13[0-2]|3[3-9])\.\d{4,}\s*")
+
+LOW, HID = "<10", "가림"
+_KID = r"학생|원아|유아|아동|재학|재적|입학|졸업|진학|취학|신입생|학업중단|전입|전출|휴학|자퇴|퇴학|중퇴|중도탈락|수강|다문화|장애"
+SURE = re.compile(rf"(?:{_KID}).*(?:수|인원|명|자|생|아|계|남|여)(?:\(.*\))?$|^(?:{_KID})")
+GENERIC = re.compile(r"^(?:남|여|남자|여자|계|합계|총계|소계|전체|인원|인원수|총인원|명수)(?:\(명\))?$|^(?:만\s*)?\d\s*(?:학년|세)")
+NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|건수|개소|면적|금액|비용|단가|예산|비율|율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원|순위|점수|구분|주소|기관수|시설수|개수")
+CTX = re.compile(rf"{_KID}|학년|학급")
+VALUE = re.compile(r"^(?:값|수|수치|수치값|데이터|데이터값|통계값|인원|인원수|명|data|value)(?:\(명\))?$", re.I)
+KID_ITEM = re.compile(r"(?:학생|원아|유아|아동|재학생|졸업|입학|학업중단).*(?:수|인원|자|생)|^(?:학생|원아)$")
+TOTAL = re.compile(r"^\s*(?:합\s*계|총\s*계|소\s*계|계|전\s*체)\s*$")
+
+
+def scrub(v):
+    if not isinstance(v, str) or not v:
+        return v
+    return "" if COORD_PAIR.fullmatch(v) else PHONE.sub("[전화 지움]", EMAIL.sub("[메일 지움]", v))
+
+
+_ROLE = r"교장|교감|원장|원감|이사장|설립자|교육장|교육감|관장|센터장|소장|회장|강사|교사|교수|장학사|장학관|주무관|팀장|과장|담당자?|선생님?|훈장"
+ROLE_NAME = re.compile(rf"(?P<a>(?:{_ROLE})(?:\s*[:：(]\s*|\s+))(?P<n>[가-힣]{{3}})(?![가-힣])|(?<![가-힣])(?P<m>[가-힣]{{3}})(?P<b>\s*[(]?\s*(?:{_ROLE})(?![가-힣]))")
+MOVE = re.compile(r"취임|부임|이임|퇴임|정년|승진|전보|발령|(?:초대|제?\s*\d+\s*대).{0,12}(?:교장|원장|이사장|관장)")
+NOT_NAME = re.compile(r"선생님|선생의|(?:으로|에게|에서|부터|까지|이다|하는|하기|연수|대상|모집|안내|과정|교육|문의|추천|연락|회의|공모|협의|직무|신규|학교|학년)$|^(?:전문|담임|보건|상담|영양|사서|초등|중등|유아|기간|시간|외부|내부|원어|방과|학부|현직|신임|주임)")
+TITLE = re.compile(r"도서명|책\s*제목|서명|저작|작품|자료명")
+
+
+def scrub_names(v, col=""):
+    """글 속 '교장 홍길동', '강사: 홍길동' 과 취임, 부임 줄의 사람 이름을 지운다. 책 제목 칸은 두고, 애매하면 이름으로 본다."""
+    if not isinstance(v, str) or not v or TITLE.search(str(col)):
+        return v
+    hit = lambda w: personal.is_name(w) and not NOT_NAME.search(w)  # noqa: E731
+    if MOVE.search(v):
+        v = re.sub(r"(?<![가-힣])[가-힣]{3}(?![가-힣])", lambda m: personal.GONE if hit(m[0]) else m[0], v)
+
+    def sub(m):
+        w = m["n"] or m["m"]
+        return (m["a"] or "") + personal.GONE + (m["b"] or "") if hit(w) else m[0]
+    return ROLE_NAME.sub(sub, v)
+
+
+def scrub_mail(v):
+    """해외 표: 전자우편만 지운다(국내 전화 꼴은 코드 값과 헷갈린다)."""
+    return EMAIL.sub("[메일 지움]", v) if "@" in v else v
+
+
+def number(v):
+    m = re.fullmatch(r"\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.0+)?\s*(?:명|인)?\s*", str(v or ""))
+    return int(m.group(1).replace(",", "")) if m else None
+
+
+def count_cols(cols, name=""):
+    ctx = CTX.search(name) or any(CTX.search(str(c)) for c in cols)
+    out = []
+    for c in cols:
+        k = re.sub(r"\s+", "", str(c))
+        if not NOT.search(str(c)) and (SURE.search(k) or (ctx and GENERIC.search(k))):
+            out.append(c)
+    return out
+
+
+def _second(cells):
+    """가릴 다음 칸: 아직 안 가린, 0보다 큰 것 중 가장 작은 것."""
+    left = [(n, k) for k, n in cells if n]
+    return min(left, key=lambda x: x[0])[1] if left else None
+
+
+def mask_small(rows, name=""):
+    """(줄들, 가린 칸 수). 학생 수 1~9 와, 빼기로 알 수 있는 칸을 가린다. 0 은 그대로 둔다."""
+    cols = list(dict.fromkeys(k for r in rows for k in r))
+    cc = count_cols(cols, name)
+    vals = [c for c in cols if VALUE.search(re.sub(r"\s+", "", str(c)))]
+    rows, n = [dict(r) for r in rows], 0
+    for r in rows:
+        if any(isinstance(v, str) and KID_ITEM.search(v) and len(v) < 40 for k, v in r.items() if k not in vals):
+            for c in vals:
+                if 0 < (number(r.get(c)) or 0) < 10:
+                    r[c] = LOW
+                    n += 1
+        num = {c: number(r.get(c)) for c in cc}
+        num = {c: v for c, v in num.items() if v is not None}
+        low = [c for c, v in num.items() if 0 < v < 10]
+        for c in low:
+            r[c] = LOW
+        n += len(low)
+        rest = [(c, v) for c, v in num.items() if c not in low]
+        if len(low) == 1 and len([1 for _, v in rest if v]) >= 2:   # 합계와 다른 칸이 남아 빼기로 알 수 있는 꼴
+            c = _second(rest)
+            r[c] = HID
+            n += 1
+    tot = [i for i, r in enumerate(rows) if any(TOTAL.match(str(v or "")) for k, v in r.items() if k not in cc)]
+    if tot:
+        body = [r for i, r in enumerate(rows) if i not in set(tot)]
+        for c in cc:
+            if sum(str(r.get(c)) in (LOW, HID) for r in body) == 1:
+                i = _second([(i, number(r.get(c))) for i, r in enumerate(body)])
+                if i is not None:
+                    body[i][c] = HID
+                    n += 1
+    return rows, n
+
+
+def wordy(rows, c):
+    v = [len(str(r.get(c))) for r in rows[:500] if r.get(c)]
+    return bool(v) and sum(v) / len(v) > LONG
+
+
+def clean(rows, pk, name=""):
+    """원천 줄 → (올릴 줄, 뺀 칸, 가린 칸 수, 통째로 안 올리는 까닭)."""
+    cols = list(dict.fromkeys(k for r in rows for k in r))
+    if PEOPLE.search(name) and "합성데이터" not in name:
+        return [], cols, 0, "사람마다 한 줄인 자료로 보임"
+    keep = [c for c in cols if not DROP.search(str(c)) and not wordy(rows, c)]
+    out = [{k: scrub_names(scrub(r.get(k, "")), k) for k in keep} for r in rows]
+    out, gone, why = personal.apply("portal_files", pk, out)
+    if why:
+        return [], cols, 0, why
+    out, n = mask_small(out, name)
+    return out, [c for c in cols if c not in keep or c in gone], n, ""
+
+
+SIDO = {"서울": "서울특별시", "부산": "부산광역시", "대구": "대구광역시", "인천": "인천광역시", "광주": "광주광역시", "대전": "대전광역시",
+        "울산": "울산광역시", "세종": "세종특별자치시", "경기": "경기도", "강원": "강원특별자치도", "충북": "충청북도", "충남": "충청남도",
+        "전북": "전북특별자치도", "전남": "전라남도", "경북": "경상북도", "경남": "경상남도", "제주": "제주특별자치도"}
+SIDO_COL = re.compile(r"^(?:시도|시도명|광역시도|ctprvnnm|시도교육청명?)$", re.I)
+SGG_COL = re.compile(r"^(?:시군구|시군구명|시군|시군명|구군|signgunm)$", re.I)
+ADDR_COL = re.compile(r"주소|소재지|rdnmadr|lnmadr", re.I)
+
+
+def region(row):
+    """(시도, 시군구). 모르면 빈 글."""
+    get = lambda p: next((str(v).strip() for k, v in row.items() if p.search(str(k).replace(" ", "")) and v), "")  # noqa: E731
+    sido, sgg = get(SIDO_COL), get(SGG_COL)
+    if not (sido and sgg):
+        t = re.sub(r"^\s*[\[(]?\d{5}[\])]?\s*", "", get(ADDR_COL)).split()
+        if t and any(t[0].startswith(s) or t[0] == f for s, f in SIDO.items()):
+            sido = sido or t[0]
+            sgg = sgg or (t[1] if len(t) > 1 and re.search(r"[시군구]$", t[1]) else "")
+    return next((f for s, f in SIDO.items() if sido.startswith(s)), sido), sgg

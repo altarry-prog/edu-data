@@ -1,0 +1,564 @@
+"""해외 교육 통계를 국제기구와 나라별 공식 공개 자료에서 받는다(모두 키 없음).
+
+- 원천: 아래 SOURCES. 원천마다 목록을 전부 catalog.csv 로 남기고, 열린 이용조건의 표를 받는다.
+- 결과: data/world/<원천>/ 에 <표>.csv.gz, catalog.csv(목록과 받은 상태), meta.json. 전체는 data/world/meta.json
+- 묶은 크기가 1MB 를 넘는 표는 이 저장소의 Release `world-<원천>` 에 두고, catalog.csv '자리' 칸에 주소를 적는다(저장소가 커지지 않게).
+- 연락처, 좌표, 사람 이름 칸은 뺀다. 학교 단위 자료가 섞인 원천(기관=True)은 학생 수 10명 미만도 가린다.
+- 원천끼리는 함께, 한 원천 안에서는 하나씩 쉬어 가며 받는다. 표 하나, 원천 하나가 실패해도 나머지는 끝까지 간다.
+- 이어받기: 원천 갱신일이 같으면 다시 받지 않는다. 실패는 7일 뒤 다시.
+사용: python3 collectors/world.py [--only uis,oecd] [--minutes 80] [--max 0]
+"""
+import argparse
+import collections
+import concurrent.futures
+import csv
+import datetime as dt
+import gzip
+import io
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clean  # noqa: E402
+import release  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+SMALL = 1024 * 1024              # 묶은 뒤 이보다 크면 Release 로
+SOURCE_FULL = 25 * 1024 * 1024   # 원천 하나가 저장소 본문에 쓰는 자리. 차면 그 뒤는 모두 Release 로
+RAW_MAX = 500 * 1024 * 1024
+RETRY_DAYS = 7
+CAT = ["id", "제목", "갱신일", "이용조건", "주소", "상태", "줄", "크기", "자리", "뺀 칸", "가린 칸", "비고", "수집일"]
+EDU = re.compile(r"educat|school|pupil|student|teacher|kindergarten|early childhood|childcare|literacy|apprentic|universit|tertiary|"
+                 r"vocational|lifelong|adult learning|\bPISA\b|\bTALIS\b|\bPIAAC\b", re.I)
+DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|\bfax\b|e-?mail|courriel|latitude|longitude|coordonn|coordinates|coord_?[xy]|g[ée]o_?(?:point|loc|shape)|^position$|^lat$|^lon$|^lng$|"
+                  r"principal_?name|head_?(?:teacher|name)|contact|nom_(?:du_)?(?:chef|directeur|responsable)|telefoon|^x$|^y$|"
+                  r"pr[ée]nom|^nom$|^nom_(?:de_famille|naissance|usage)|nom_pr[ée]|first_?name|last_?name|surname|full_?name|orcid|idref|auteur|laur[ée]at|"
+                  r"charg[ée]_de|voornaam|achternaam|校長|校长|負責人|聯絡|電話|傳真|經度|緯度|supervisor|chairman", re.I)
+KID = re.compile(r"pupil|student|enrol|headcount|[ée]l[èe]ves?|effectif|[ée]tudiant|apprenti|candidat|leerling|studenten|inschrij|gediplom|aantal|"
+                 r"admis|pr[ée]sents|inscrits", re.I)
+KID_NOT = re.compile(r"taux|pour_?cent|percent|rate|ratio|pct|code|year|ann[ée]e|teacher|enseignant|libell|name|naam|nom_|type|indice|ips|moyen|average|class(?:e|es)$|valeur_ajout", re.I)
+
+
+class Skip(Exception):
+    """받지 않는 까닭(실패가 아님)."""
+
+
+def get(url, timeout=120, tries=3, wait=5, accept="*/*", opener=urllib.request.urlopen):
+    url = urllib.parse.quote(url, safe="%/:=&?~#+!$,;'@()*[]")   # 한글, 한자 주소
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (edu-data collector)", "Accept": accept, "Accept-Language": "en"})
+            with opener(req, timeout=timeout) as r:
+                b, t0 = io.BytesIO(), time.monotonic()
+                while True:
+                    part = r.read(1 << 20)
+                    if not part:
+                        break
+                    b.write(part)
+                    if b.tell() > RAW_MAX:
+                        raise Skip("원본이 500MB 넘음")
+                    if time.monotonic() - t0 > 420:
+                        raise Skip("받는 데 7분 넘음")
+            v = b.getvalue()
+            return gzip.decompress(v) if v[:2] == b"\x1f\x8b" else v
+        except Skip:
+            raise
+        except Exception as e:  # noqa: BLE001
+            code = getattr(e, "code", None)
+            if i == tries - 1 or (code and code < 500 and code != 429):
+                raise
+            time.sleep(wait * (i + 1) * (6 if code == 429 else 1))
+
+
+def js(url, http, **k):
+    return json.loads(http(url, **k))
+
+
+def unzip(b, want):
+    z = zipfile.ZipFile(io.BytesIO(b))
+    names = [n for n in z.namelist() if want(n)]
+    if not names:
+        raise Skip("압축 안에 표 없음")
+    if z.getinfo(names[0]).file_size > 3 * RAW_MAX:
+        raise Skip("푼 크기가 1.5GB 넘음")
+    return z.read(names[0])
+
+
+def item(i, title, updated="", url="", load=None, lic="", sep=","):
+    return {"id": str(i), "제목": str(title or "").strip(), "갱신일": str(updated or "")[:19], "주소": url, "이용조건": lic, "load": load, "sep": sep}
+
+
+# ---- 원천마다 목록 만들기(표 → 받는 법) ----
+
+def uis(http):
+    base, now = "https://download.uis.unesco.org/bdds/", dt.date.today()
+    for back in range(0, 20):
+        y, m = divmod(now.year * 12 + now.month - 1 - back, 12)
+        ym = f"{y}{m + 1:02d}"
+        try:
+            packs = {p: http(f"{base}{ym}/{p}.zip", tries=1) for p in ("SDG", "OPRI")}
+            break
+        except Skip:
+            raise
+        except Exception:  # noqa: BLE001  그달 판이 없으면 앞달
+            continue
+    else:
+        raise RuntimeError("최근 20달에 묶음 파일을 못 찾음")
+    out = []
+    for p, b in packs.items():
+        for n in zipfile.ZipFile(io.BytesIO(b)).namelist():
+            if n.lower().endswith(".csv"):
+                out.append(item(os.path.basename(n)[:-4], f"UNESCO UIS {p}: {os.path.basename(n)}", ym, f"{base}{ym}/{p}.zip",
+                                lambda b=b, n=n: unzip(b, lambda x: x == n)))
+    return sorted(out, key=lambda x: "METADATA" in x["id"])
+
+
+def worldbank(http):
+    d = js("https://api.worldbank.org/v2/topic/4/indicator?format=json&per_page=20000", http)[1]
+
+    def load(i):
+        rows, page, pages = [["지표", "나라", "나라이름", "연도", "값"]], 1, 1
+        while page <= pages:
+            h, r = (js(f"https://api.worldbank.org/v2/country/all/indicator/{i}?format=json&per_page=20000&page={page}", http) + [None])[:2]
+            pages, page = int(h.get("pages") or 1), page + 1
+            rows += [[i, x.get("countryiso3code") or x["country"]["id"], x["country"]["value"], x["date"], x["value"]] for x in r or [] if x.get("value") is not None]
+        s = io.StringIO()
+        csv.writer(s).writerows(rows)
+        return s.getvalue().encode()
+    return [item(x["id"], x["name"], "", f"https://data.worldbank.org/indicator/{x['id']}", lambda i=x["id"]: load(i))
+            for x in d if (x.get("source") or {}).get("id") == "2"]
+
+
+def eurostat(http):
+    toc = http("https://ec.europa.eu/eurostat/api/dissemination/catalogue/toc/txt?lang=en").decode("utf-8", "replace")
+    out, seen = [], set()
+    for r in csv.reader(io.StringIO(toc), delimiter="\t"):
+        r = [c.strip() for c in r]
+        if len(r) < 4 or r[2] not in ("table", "dataset") or r[1] in seen or not re.match(r"educ_|trng_|edat_|sdg_04_|tps00\d+$|ilc_ca|isoc_sk", r[1], re.I):
+            continue
+        if r[1].lower().startswith("tps00") and not EDU.search(r[0]):
+            continue
+        seen.add(r[1])
+
+        def load(c=r[1]):
+            t = http(f"https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/{c}?format=TSV&compressed=true").decode("utf-8", "replace")
+            s = io.StringIO()
+            w = csv.writer(s)
+            for n, line in enumerate(t.splitlines()):
+                a = line.split("\t")
+                w.writerow((a[0].split("\\")[0] if n == 0 else a[0]).split(",") + [x.strip() for x in a[1:]])
+            return s.getvalue().encode()
+        out.append(item(r[1], r[0], r[3], f"https://ec.europa.eu/eurostat/databrowser/view/{r[1]}", load))
+    return out
+
+
+def first(http, urls, **k):
+    """주소 여럿 가운데 먼저 열리는 것(원천이 주소를 바꾼 때)."""
+    for i, u in enumerate(urls):
+        try:
+            return u, http(u, **k)
+        except Exception:  # noqa: BLE001
+            if i == len(urls) - 1:
+                raise
+
+
+def sdmx(bases, flows, pick, fmt, page, top=""):
+    """SDMX 자료흐름 목록에서 교육 것만. top 으로 시작하는 기관 것을 먼저 받고, 나머지는 이름표 없는 작은 꼴로 받는다."""
+    def make(http):
+        u, x = first(http, [b + f for b in bases for f in flows], accept="application/vnd.sdmx.structure+xml, application/xml;q=0.9, */*;q=0.5")
+        base, x = next(b for b in bases if u.startswith(b)), x.decode("utf-8", "replace")
+        out = []
+        for m in re.finditer(r"<(?:\w+:)?Dataflow\s([^>]*[^/])>(.*?)</(?:\w+:)?Dataflow>", x, re.S):
+            a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(1)))
+            names = re.findall(r'<(?:\w+:)?Name(?:\s+xml:lang="(\w+)")?[^>]*>([^<]*)<', m.group(2))
+            name = next((n for g, n in names if g in ("en", "")), names[0][1] if names else "")
+            if a.get("id") and pick(a.get("agencyID", ""), a["id"], name):
+                u = f"{base}data/{a.get('agencyID')},{a['id']},{a.get('version', '1.0')}/all?{fmt if a.get('agencyID', '').startswith(top) else fmt.replace('withlabels', '')}"
+                out.append(item(f"{a['id']}_{a.get('version', '')}", name, a.get("version", ""), page.format(**{"id": a["id"]}),
+                                lambda u=u: http(u, accept="application/vnd.sdmx.data+csv;labels=both, application/vnd.sdmx.data+csv;q=0.9, text/csv;q=0.8, */*;q=0.5")))
+                out[-1]["먼저"] = a.get("agencyID", "").startswith(top)
+        return sorted(out, key=lambda o: not o["먼저"])
+    return make
+
+
+def uk_ees(http):
+    api, out, page, pages = "https://api.education.gov.uk/statistics/v1", [], 1, 1
+    while page <= pages:
+        d = js(f"{api}/publications?page={page}&pageSize=40", http)
+        pages, page = d["paging"]["totalPages"], page + 1
+        for p in d["results"]:
+            q, n = 1, 1
+            while q <= n:
+                s = js(f"{api}/publications/{p['id']}/data-sets?page={q}&pageSize=20", http)
+                n, q = s["paging"]["totalPages"], q + 1
+                for t in s["results"]:
+                    v = t.get("latestVersion") or {}
+                    out.append(item(t["id"], f"{p['title']}: {t['title']}", f"{v.get('version', '')} {v.get('published', '')}",
+                                    f"https://explore-education-statistics.service.gov.uk/find-statistics/{p.get('slug', '')}",
+                                    lambda i=t["id"]: http(f"{api}/data-sets/{i}/csv")))
+    return out
+
+
+def statcan(http):
+    api = "https://www150.statcan.gc.ca/t1/wds/rest/"
+    d = js(api + "getAllCubesListLite", http)
+
+    def load(p):
+        u = js(f"{api}getFullTableDownloadCSV/{p}/en", http)["object"]
+        return unzip(http(u), lambda n: n.endswith(".csv") and "MetaData" not in n)
+    pick = [c for c in d if any(str(s).startswith("37") for s in c.get("subjectCode") or [])]
+    return [item(c["productId"], c["cubeTitleEn"], c.get("releaseTime"), f"https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid={c['productId']}01",
+                 lambda p=c["productId"]: load(p)) for c in sorted(pick, key=lambda c: c.get("releaseTime") or "", reverse=True)]
+
+
+def ods(base, skip=r"agenda|annuaire-des-agents|personnel-de-direction|paris-?20?24|laur[ée]at|prix-"):
+    def make(http):
+        out, off, total = [], 0, 1
+        while off < total:
+            d = js(f"{base}/api/explore/v2.1/catalog/datasets?limit=100&offset={off}", http)
+            total, off = d["total_count"], off + 100
+            for x in d["results"]:
+                m = (x.get("metas") or {}).get("default") or {}
+                i = x["dataset_id"]
+
+                def load(i=i, n=m.get("records_count") or 0):
+                    if n > 400000:
+                        raise Skip(f"줄이 많음({n})")
+                    return http(f"{base}/api/explore/v2.1/catalog/datasets/{i}/exports/csv?delimiter=%2C")
+                if not re.search(skip, i):
+                    out.append(item(i, m.get("title"), m.get("modified"), f"{base}/explore/dataset/{i}/", load, m.get("license") or ""))
+            if not d["results"]:
+                break
+        return out
+    return make
+
+
+def ckan(base, query="", pick=None):
+    def make(http):
+        out, d = [], js(f"{base}/api/3/action/package_search?rows=1000{query}", http)["result"]
+        for p in d["results"]:
+            if pick and not pick(p):
+                continue
+            for r in p.get("resources") or []:
+                if (r.get("format") or "").upper() == "CSV" or str(r.get("url")).lower().endswith(".csv"):
+                    out.append(item(r["id"], f"{p.get('title')}: {r.get('name')}", r.get("last_modified") or p.get("metadata_modified"), f"{base}/dataset/{p.get('name')}",
+                                    lambda u=r["url"]: http(u), p.get("license_title") or "", None))
+        return out
+    return make
+
+
+def taiwan(http):
+    """대만 정부 자료 목록에서 교육부 것. 칸 이름은 목록 첫 줄을 따른다."""
+    _, b = first(http, ["https://data.gov.tw/api/front/dataset/export?format=csv", "https://data.gov.tw/datasets/export/csv"], timeout=300)
+    out = []
+    for r in csv.DictReader(io.StringIO(b.decode("utf-8-sig", "replace"))):
+        if not str(r.get("提供機關") or "").startswith("教育部"):
+            continue
+        kinds, urls = re.split(r"[;,]", r.get("檔案格式") or ""), re.split(r"[;,](?=https?:)", r.get("資料下載網址") or r.get("檔案下載網址") or "")
+        i = r.get("資料集識別碼") or r.get("資料集編號") or ""
+        for n, (k, u) in enumerate(zip(kinds, urls)):
+            if k.strip().upper() == "CSV":
+                out.append(item(f"{i}_{n}", r.get("資料集名稱"), r.get("詮釋資料更新時間"), f"https://data.gov.tw/dataset/{i}", lambda u=u: http(u.strip()), r.get("授權方式") or "", None))
+    return out
+
+
+def pxweb(base, subject, limit, view):
+    """PxWebApi 2판. 칸 수가 한도를 넘는 표는 목록만."""
+    def make(http):
+        out, page, pages = [], 1, 1
+        while page <= pages:
+            d = js(f"{base}/tables?lang=en&pageSize=1000&pageNumber={page}", http)
+            pages, page = (d.get("page") or {}).get("totalPages", 1), page + 1
+            for t in d["tables"]:
+                top = {str((p[0] or {}).get("id", "")).lower() for p in t.get("paths") or [] if p} | {str(t.get("subjectCode") or "").lower()}
+                if subject.lower() not in top:
+                    continue
+
+                def load(i=t["id"]):
+                    m = js(f"{base}/tables/{i}/metadata?lang=en", http)
+                    n = 1
+                    for s in m["size"]:
+                        n *= s
+                    if n > limit:
+                        raise Skip(f"칸이 한도보다 많음({n})")
+                    q = "&".join(f"valueCodes[{urllib.parse.quote(v)}]=*" for v in m["id"])
+                    return http(f"{base}/tables/{i}/data?lang=en&outputFormat=csv&{q}")
+                out.append(item(t["id"], t.get("label"), t.get("updated"), view.format(id=t["id"]), load))
+        return out
+    return make
+
+
+def denmark(http):
+    api = "https://api.statbank.dk/v1"
+
+    def load(i):
+        v = js(f"{api}/tableinfo/{i}?lang=en&format=JSON", http)["variables"]
+        n = 1
+        for x in v:
+            n *= len(x.get("values") or [1])
+        if n > 8_000_000:
+            raise Skip(f"칸이 많음({n})")
+        return http(f"{api}/data/{i}/BULK?lang=en&" + "&".join(f"{urllib.parse.quote(x['id'])}=*" for x in v), timeout=300)
+    return [item(t["id"], t["text"], t.get("updated"), f"https://www.statbank.dk/{t['id']}", lambda i=t["id"]: load(i), sep=";")
+            for t in js(f"{api}/tables?lang=en&format=JSON", http) if EDU.search(t.get("text", ""))]
+
+
+def ireland(http):
+    api = "https://ws.cso.ie/public/api.restful/PxStat.Data.Cube_API."
+    d = js(api + "ReadCollection", http)
+    out = []
+    for x in d["link"]["item"]:
+        code = (x.get("extension") or {}).get("matrix") or ""
+        if code and EDU.search(x.get("label", "")):
+            out.append(item(code, x["label"], x.get("updated"), f"https://data.cso.ie/table/{code}", lambda c=code: http(f"{api}ReadDataset/{c}/CSV/1.0/en")))
+    return out
+
+
+def singapore(http):
+    out, page, pages = [], 1, 1
+    while page <= pages:
+        d = js(f"https://api-production.data.gov.sg/v2/public/api/datasets?page={page}", http)["data"]
+        pages, page = d.get("pages", 1), page + 1
+        time.sleep(0.3)
+        for x in d["datasets"]:
+            if (x.get("format") or "").upper() == "CSV" and (re.search("Ministry of Education", x.get("managedByAgencyName", "")) or EDU.search(x.get("name", ""))):
+                def load(i=x["datasetId"]):
+                    for _ in range(5):
+                        u = (js(f"https://api-open.data.gov.sg/v1/public/api/datasets/{i}/poll-download", http).get("data") or {}).get("url")
+                        if u:
+                            return http(u)
+                        time.sleep(4)
+                    raise RuntimeError("내려받기 주소를 안 줌")
+                out.append(item(x["datasetId"], x["name"], x.get("lastUpdatedAt"), f"https://data.gov.sg/datasets/{x['datasetId']}/view", load))
+    return out
+
+
+def uk_docs(http):
+    """영국 교육부 연구, 통계, 평가 문서 목록(제목, 날짜, 주소). 본문은 받지 않는다."""
+    def load():
+        s, n, total = io.StringIO(), 0, 1
+        w = csv.writer(s)
+        w.writerow(["제목", "종류", "날짜", "주소"])
+        while n < total:
+            d = js("https://www.gov.uk/api/search.json?filter_organisations=department-for-education&filter_content_purpose_supergroup=research_and_statistics"
+                   f"&count=500&start={n}&order=-public_timestamp&fields=title,link,public_timestamp,format", http)
+            total, n = d["total"], n + 500
+            for x in d["results"]:
+                w.writerow([x.get("title"), x.get("format"), (x.get("public_timestamp") or "")[:10], "https://www.gov.uk" + x["link"]])
+            if not d["results"]:
+                break
+        return s.getvalue().encode()
+    return [item("dfe_research_and_statistics", "영국 교육부 연구와 통계 문서 목록", dt.date.today().strftime("%Y-%m"), "https://www.gov.uk/search/research-and-statistics", load)]
+
+
+def urban(http):
+    d = js("https://educationdata.urban.org/api/v1/api-endpoints/", http)["results"]
+    s = io.StringIO()
+    keys = sorted({k for x in d for k, v in x.items() if not isinstance(v, (list, dict))})
+    w = csv.DictWriter(s, keys, extrasaction="ignore")
+    w.writeheader()
+    w.writerows(d)
+    return [item("endpoints", "미국 학교, 교육구, 대학 자료(CCD, CRDC, IPEDS 등) 받을 수 있는 것 목록", dt.date.today().strftime("%Y-%m"),
+                 "https://educationdata.urban.org/documentation/", lambda: s.getvalue().encode())]
+
+
+XML = "?detail=allstubs&references=none"
+OECD = sdmx(["https://sdmx.oecd.org/public/rest/"], ["dataflow/all/all/latest" + XML], lambda a, i, n: a.startswith("OECD.EDU") or bool(EDU.search(n)),
+            "format=csvfilewithlabels", "https://data-explorer.oecd.org/?tm={id}", "OECD.EDU")
+ABS = sdmx(["https://data.api.abs.gov.au/rest/"], ["dataflow/ABS", "dataflow/all", "dataflow/ABS/all/latest"], lambda a, i, n: bool(EDU.search(n)),
+           "format=csvfilewithlabels", "https://dataexplorer.abs.gov.au/?tm={id}")
+UNICEF = sdmx(["https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/"], ["dataflow/all/all/latest" + XML],
+              lambda a, i, n: bool(EDU.search(n + " " + i) or re.search(r"\bECD\b|learning", n, re.I)), "format=csv", "https://data.unicef.org/topic/education/")
+HK = ckan("https://data.gov.hk/en-data", "&q=hk-edb", lambda p: str(p.get("name")).startswith("hk-edb"))
+AU = ckan("https://data.gov.au/data", "&q=education%20school&fq=res_format:CSV", lambda p: EDU.search(p.get("title") or ""))
+NZ = ckan("https://catalogue.data.govt.nz", "&fq=groups:education", None)
+
+# 이름: (자료, 누리집, 이용조건, 목록 만들기, 쉬는 초, 기관 단위 자료가 섞였나)
+SOURCES = {
+    "uis": ("UNESCO 통계연구소 교육 지표(SDG4, 그 밖의 정책 지표)", "https://databrowser.uis.unesco.org", "UNESCO UIS, CC BY-SA 3.0 IGO", uis, 0, False),
+    "worldbank": ("세계은행 교육 지표(WDI 교육 주제)", "https://data.worldbank.org/topic/education", "World Bank, CC BY 4.0", worldbank, 0.3, False),
+    "oecd": ("OECD 교육 통계", "https://data-explorer.oecd.org", "OECD 이용약관(출처 표시, 2024-07부터 공개 이용)", OECD, 62, False),
+    "eurostat": ("유럽연합 Eurostat 교육과 훈련", "https://ec.europa.eu/eurostat/web/education-and-training", "Eurostat, 출처 표시 뒤 재사용", eurostat, 0.5, False),
+    "unicef": ("UNICEF 교육과 배움 지표", "https://data.unicef.org/topic/education/", "UNICEF, CC BY 3.0 IGO", UNICEF, 1, False),
+    "uk": ("영국 교육부 교육 통계(Explore education statistics)", "https://explore-education-statistics.service.gov.uk", "Open Government Licence v3.0", uk_ees, 0.5, False),
+    "uk_docs": ("영국 교육부 연구와 통계 문서 목록", "https://www.gov.uk", "Open Government Licence v3.0(목록만)", uk_docs, 1, False),
+    "us_urban": ("미국 교육 자료 목록(Urban Institute)", "https://educationdata.urban.org", "미확인(목록만 둠)", urban, 1, False),
+    "canada": ("캐나다 통계청 교육 표", "https://www150.statcan.gc.ca/n1/en/subjects/education_training_and_learning", "Statistics Canada Open Licence", statcan, 0.5, False),
+    "australia": ("호주 통계청 교육 표", "https://www.abs.gov.au", "CC BY 4.0", ABS, 1, False),
+    "australia_gov": ("호주 정부 공개 자료 가운데 교육", "https://data.gov.au", "자료마다 catalog.csv", AU, 0.5, True),
+    "newzealand": ("뉴질랜드 정부 공개 자료 가운데 교육", "https://catalogue.data.govt.nz", "자료마다 catalog.csv", NZ, 0.5, True),
+    "hongkong": ("홍콩 교육국 공개 자료", "https://data.gov.hk/en-datasets/provider/hk-edb", "data.gov.hk 이용약관(출처 표시)", HK, 0.5, True),
+    "taiwan": ("대만 교육부 공개 자료", "https://data.gov.tw", "자료마다 catalog.csv", taiwan, 0.5, True),
+    "france": ("프랑스 교육부 공개 자료", "https://data.education.gouv.fr", "Licence Ouverte 2.0(자료마다 catalog.csv)", ods("https://data.education.gouv.fr"), 0.5, True),
+    "france_sup": ("프랑스 고등교육연구부 공개 자료", "https://data.enseignementsup-recherche.gouv.fr", "Licence Ouverte 2.0(자료마다 catalog.csv)",
+                   ods("https://data.enseignementsup-recherche.gouv.fr"), 0.5, True),
+    "netherlands": ("네덜란드 교육집행청(DUO) 공개 자료", "https://onderwijsdata.duo.nl", "자료마다 catalog.csv", ckan("https://onderwijsdata.duo.nl"), 0.5, True),
+    "norway": ("노르웨이 통계청 교육 표", "https://www.ssb.no/en/utdanning", "CC BY 4.0", pxweb("https://data.ssb.no/api/pxwebapi/v2", "ud", 800000, "https://www.ssb.no/en/statbank/table/{id}"), 4.5, False),
+    "sweden": ("스웨덴 통계청 교육 표", "https://www.scb.se/uf-en", "CC0", pxweb("https://statistikdatabasen.scb.se/api/v2", "UF", 150000, "https://www.statistikdatabasen.scb.se/goto/en/ssd/{id}"), 1.5, False),
+    "denmark": ("덴마크 통계청 교육 표", "https://www.statbank.dk", "CC BY 4.0", denmark, 0.5, False),
+    "ireland": ("아일랜드 통계청 교육 표", "https://data.cso.ie", "CC BY 4.0", ireland, 0.5, False),
+    "singapore": ("싱가포르 교육부와 통계청 교육 표", "https://data.gov.sg", "Singapore Open Data Licence v1.0", singapore, 2, False),
+}
+OPEN = re.compile(r"ouverte|open|cc[ -]?by|cc[ -]?0|cc zero|creative commons (?:attribution|naamsvermelding|zero|cc)|政府資料開放授權|public domain|publiek|naamsvermelding|odbl|odc", re.I)
+CLOSED = re.compile(r"\bnc\b|\bnd\b|non-?commercial|no ?deriv|not open|other \(not", re.I)
+
+
+def tidy(b, sep=",", org=False):
+    """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다."""
+    head = b[:4000].lstrip().lower()
+    if head.startswith((b"<!doctype", b"<html", b"<?xml", b"%pdf", b"pk\x03\x04")):
+        raise RuntimeError("표가 아닌 것이 옴")
+    try:
+        b[:200000].decode("utf-8", "strict")
+        enc = "utf-8-sig"
+    except UnicodeDecodeError as e:
+        enc = "utf-8-sig" if e.start > 199990 else "cp1252"
+    if sep is None:
+        line = b[:20000].decode(enc, "replace").split("\n")[0]
+        sep = max(",;\t|", key=line.count)
+    rd = csv.reader(io.TextIOWrapper(io.BytesIO(b), encoding=enc, errors="replace", newline=""), delimiter=sep)
+    cols = next(rd, [])
+    if len(cols) < 2:
+        raise RuntimeError("칸이 하나뿐")
+    keep = [i for i, c in enumerate(cols) if not DROP.search(c.strip())]
+    kid = [n for n, i in enumerate(keep) if org and KID.search(cols[i]) and not KID_NOT.search(cols[i])]
+    out, lines, hid = io.BytesIO(), 0, 0
+    with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9 if len(b) < 5e7 else 6) as g, io.TextIOWrapper(g, encoding="utf-8", newline="") as t:
+        w = csv.writer(t)
+        w.writerow([cols[i] for i in keep])
+        for r in rd:
+            if not r:
+                continue
+            r = [clean.scrub_mail(r[i]) if i < len(r) else "" for i in keep]
+            if kid:
+                num = {n: clean.number(r[n]) for n in kid}
+                low = [n for n, v in num.items() if v and v < 10]
+                rest = [(v, n) for n, v in num.items() if v and v >= 10]
+                for n in low:
+                    r[n] = clean.LOW
+                hid += len(low)
+                if len(low) == 1 and len(rest) >= 2:   # 합계에서 빼면 알 수 있는 꼴
+                    r[min(rest)[1]] = clean.HID
+                    hid += 1
+            w.writerow(r)
+            lines += 1
+    if not lines:
+        raise RuntimeError("0줄")
+    return out.getvalue(), lines, [cols[i] for i in range(len(cols)) if i not in keep], hid
+
+
+def read_cat(p):
+    try:
+        with open(p, encoding="utf-8-sig", newline="") as f:
+            return {r["id"]: r for r in csv.DictReader(f)}
+    except OSError:
+        return {}
+
+
+def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=print, sleep=time.sleep, clock=time.monotonic, sources=None, put=release.put):
+    """원천 하나. 무슨 일이 있어도 meta 를 남기고 돌아온다."""
+    title, home, lic, make, pause, org = (sources or SOURCES)[name]
+    today = today or dt.date.today().isoformat()
+    out = os.path.join(root, "data", "world", name)
+    os.makedirs(out, exist_ok=True)
+    old, t0 = read_cat(os.path.join(out, "catalog.csv")), clock()
+    meta = {"자료": title, "원천": home, "수집일": today, "기준일": "표마다 갱신일(catalog.csv)", "이용조건": lic}
+    try:
+        items = make(http)
+        if not items:
+            raise RuntimeError("목록이 비어 있음")
+    except Exception as e:  # noqa: BLE001
+        got = sum(r["상태"] == "성공" for r in old.values())
+        meta.update({"상태": "일부" if got else "접속 안 됨", "건수": got, "비고": f"목록 못 받음: {type(e).__name__}: {str(e)[:160]}"})
+        with open(os.path.join(out, "meta.json"), "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False, indent=1)
+        log(f"[{name}] {meta['상태']} {meta['비고']}")
+        return meta
+    rows, size, done, bad, note = [], 0, 0, 0, ""
+    for x in items:
+        r = {k: old.get(x["id"], {}).get(k, "") for k in CAT}
+        same = r["갱신일"] == x["갱신일"]
+        r.update({k: x[k] for k in ("id", "제목", "갱신일", "주소")}, 이용조건=x["이용조건"] or lic)
+        f = os.path.join(out, re.sub(r"[^\w.-]", "_", x["id"])[:120] + ".csv.gz")
+        rows.append(r)
+        size += int(r["크기"] or 0) if r["상태"] == "성공" and r["자리"] == "본문" else 0
+        recent = r["수집일"] and (dt.date.fromisoformat(today) - dt.date.fromisoformat(r["수집일"])).days < RETRY_DAYS
+        if (same and r["상태"] == "성공" and (os.path.exists(f) or r["자리"].startswith("http"))) or (same and r["상태"] == "목록만") or (same and r["상태"] == "실패" and recent):
+            continue
+        if note or (max_n and done >= max_n):
+            r["상태"] = r["상태"] or "대기"
+            continue
+        if clock() - t0 > minutes * 60:
+            note = "시간 다 씀"
+        elif bad >= (40 if org else 12):   # 자료마다 서버가 다른 모음은 더 해 본다
+            note = f"연달아 {bad}건 실패, 원천이 막힌 것으로 보고 멈춤"
+        if note:
+            r["상태"] = r["상태"] or "대기"
+            continue
+        done += 1
+        r["수집일"] = today
+        try:
+            if x["이용조건"] and (CLOSED.search(x["이용조건"]) or not OPEN.search(x["이용조건"])):
+                raise Skip("이용조건이 열려 있지 않음")
+            z, lines, gone, hid = tidy(x["load"](), x["sep"], org)
+            if len(z) > SMALL or size + len(z) > SOURCE_FULL:
+                where = put(f"world-{name}", os.path.basename(f), z)
+                if os.path.exists(f):
+                    os.remove(f)
+            else:
+                where = "본문"
+                with open(f, "wb") as h:
+                    h.write(z)
+                size += len(z)
+            r.update({"상태": "성공", "자리": where, "줄": lines, "크기": len(z), "뺀 칸": " | ".join(gone)[:200], "가린 칸": hid, "비고": ""})
+            bad = 0
+        except Skip as e:
+            r.update({"상태": "목록만", "비고": str(e)})
+        except Exception as e:  # noqa: BLE001  표 하나 실패는 적고 넘어간다. 앞서 받은 파일은 둔다
+            r.update({"상태": "실패", "비고": f"{type(e).__name__}: {str(e)[:110]}"})
+            bad += 1
+        log(f"[{name}] {r['상태']} {r['줄']} {x['id'][:40]} {x['제목'][:60]} {r['비고'][:90]}")
+        sleep(pause)
+    with open(os.path.join(out, "catalog.csv"), "w", encoding="utf-8-sig", newline="") as h:
+        w = csv.DictWriter(h, CAT, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+    cnt = collections.Counter(r["상태"] for r in rows)
+    left = cnt["대기"] + cnt["실패"]
+    meta.update({"상태": "일부" if left else "성공", "건수": sum(int(r["줄"] or 0) for r in rows if r["상태"] == "성공"), "목록": len(rows), "상태별": dict(cnt),
+                 "본문 MB": round(size / 1048576, 1), "Release 표": sum(r["자리"].startswith("http") for r in rows), "가린 칸": sum(int(r["가린 칸"] or 0) for r in rows), "비고": note})
+    with open(os.path.join(out, "meta.json"), "w", encoding="utf-8") as h:
+        json.dump(meta, h, ensure_ascii=False, indent=1)
+    log(f"[{name}] 끝 {json.dumps(meta, ensure_ascii=False)}")
+    return meta
+
+
+def main(only=None, **k):
+    names = [n for n in SOURCES if not only or n in only]
+    with concurrent.futures.ThreadPoolExecutor(6) as ex:
+        list(ex.map(lambda n: collect(n, **k), names))
+    base = os.path.join(k.get("root", ROOT), "data", "world")
+    al = {n: json.load(open(os.path.join(base, n, "meta.json"), encoding="utf-8")) for n in SOURCES if os.path.exists(os.path.join(base, n, "meta.json"))}
+    meta = {"자료": "해외 교육 통계 모음", "원천": "원천마다 meta.json", "수집일": dt.date.today().isoformat(), "기준일": "표마다 catalog.csv", "이용조건": "원천마다 meta.json",
+            "상태": "성공" if all(m["상태"] == "성공" for m in al.values()) else "일부", "건수": sum(m.get("건수") or 0 for m in al.values()),
+            "이어 달리기": any(m.get("비고") == "시간 다 씀" for m in al.values()),
+            "원천별": {n: {"상태": m["상태"], "표": (m.get("상태별") or {}).get("성공", 0), "목록": m.get("목록", 0), "줄": m.get("건수"), "비고": m.get("비고", "")} for n, m in al.items()}}
+    with open(os.path.join(base, "meta.json"), "w", encoding="utf-8") as h:
+        json.dump(meta, h, ensure_ascii=False, indent=1)
+    print(json.dumps(meta, ensure_ascii=False, indent=1))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default="")
+    ap.add_argument("--minutes", type=int, default=80)
+    ap.add_argument("--max", type=int, default=0)
+    a = ap.parse_args()
+    main(only=[x for x in a.only.split(",") if x], minutes=a.minutes, max_n=a.max)
