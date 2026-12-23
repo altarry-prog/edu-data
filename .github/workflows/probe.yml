@@ -1,0 +1,24 @@
+name: probe
+# 새 원천이 Actions 에서 열리는지, 키가 등록됐는지(값은 안 찍음) 본다. 저장소에 쓰지 않는다.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/project-thread-7glyqn"]
+    paths: ["catalog/probe_urls.txt"]
+permissions:
+  contents: read
+concurrency: { group: "${{ github.workflow }}", cancel-in-progress: false }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      KOSIS_KEY: ${{ secrets.KOSIS_KEY }}
+      SCHOOLINFO_KEY: ${{ secrets.SCHOOLINFO_KEY }}
+      NEIS_KEY: ${{ secrets.NEIS_KEY }}
+      GG_KEY: ${{ secrets.GG_KEY }}
+      CHILDINFO_KEY: ${{ secrets.CHILDINFO_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 collectors/probe.py
