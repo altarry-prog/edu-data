@@ -1,0 +1,232 @@
+import csv
+import gzip
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "collectors"))
+import catalog  # noqa: E402
+import clean  # noqa: E402
+import fetch  # noqa: E402
+import portal_files as pf  # noqa: E402
+import tables  # noqa: E402
+
+ROW = {"목록키": "1", "목록유형": "FILE", "목록명": "", "분류체계": "", "제공기관": "", "확장자(데이터포맷)": "CSV", "수정일": "2026-01-01",
+       "목록 URL": "https://www.data.go.kr/data/1/fileData.do", "관리부서 전화번호": "032-000-0000"}
+
+
+class Catalog(unittest.TestCase):
+    def names(self, *names, **kw):
+        return [x["자료"] for x in catalog.pick([{**ROW, "목록명": n, **kw} for n in names])]
+
+    def test_pick(self):
+        good = ["경기도 부천시_학교 현황", "경기도교육청_학급편성", "전국유치원표준데이터", "수원시_평생학습관 강좌"]
+        bad = ["국립환경과학원_대기질", "농림수산식품교육문화정보원_경락가격", "부천시_도로 현황", "교육청 업무추진비", "학교별 학업성취도", "초등학교 시간표"]
+        self.assertEqual(sorted(self.names(*good, *bad)), sorted(good))
+
+    def test_order_have_and_no_phone(self):
+        rows = [{**ROW, "목록명": "대전_학교 현황", "목록 URL": "https://www.data.go.kr/data/11/fileData.do"},
+                {**ROW, "목록명": "부천시_학교 현황", "목록 URL": "https://www.data.go.kr/data/12/fileData.do"}]
+        got = catalog.pick(rows, {"11": "culture-files data/11"})
+        self.assertEqual([x["pk"] for x in got], ["12", "11"])
+        self.assertEqual(got[1]["이미 있음"], "culture-files data/11")
+        self.assertNotIn("032-000-0000", str(got))
+
+    def test_empty_keeps_old(self):
+        old = catalog.fetch.portal_file
+        catalog.fetch.portal_file = lambda *a, **k: ("목록명\n없음\n".encode(), "x")
+        try:
+            with tempfile.TemporaryDirectory() as d, self.assertRaises(RuntimeError):
+                catalog.run(d, http=lambda *a, **k: b"{}", log=lambda *a: None)
+        finally:
+            catalog.fetch.portal_file = old
+
+
+class Clean(unittest.TestCase):
+    def test_columns_dropped(self):
+        rows = [{"학교명": "가초", "전화번호": "032-1", "위도": "37.5", "경도": "126.7", "교장명": "홍길동", "비고": "문의 032-625-0000 a@b.co.kr"}]
+        out, gone, _, _ = clean.clean(rows, "1")
+        self.assertEqual(list(out[0]), ["학교명", "비고"])
+        self.assertEqual(out[0]["비고"], "문의 [전화 지움] [메일 지움]")
+        self.assertEqual(len(gone), 4)
+
+    def test_mask_low_and_partner(self):
+        out, n = clean.mask_small([{"학교명": "가초", "남학생수": "40", "여학생수": "5", "학생수": "45", "학급수": "3"}])
+        self.assertEqual(out[0], {"학교명": "가초", "남학생수": "가림", "여학생수": "<10", "학생수": "45", "학급수": "3"})
+        self.assertEqual(n, 2)
+
+    def test_mask_generic_columns_only_with_student_context(self):
+        self.assertEqual(clean.mask_small([{"1학년": "7", "2학년": "8", "교원수": "4"}], "학생 현황")[0][0], {"1학년": "<10", "2학년": "<10", "교원수": "4"})
+        self.assertEqual(clean.mask_small([{"도서관": "가", "계": "7"}], "열람석")[0][0]["계"], "7")
+
+    def test_mask_total_row(self):
+        rows = [{"학교": "가", "학생수": "5"}, {"학교": "나", "학생수": "30"}, {"학교": "다", "학생수": "90"}, {"학교": "합계", "학생수": "125"}]
+        self.assertEqual([r["학생수"] for r in clean.mask_small(rows)[0]], ["<10", "가림", "90", "125"])
+
+    def test_mask_long_format(self):
+        rows = [{"항목": "학생수", "값": "3"}, {"항목": "학교수", "값": "3"}]
+        self.assertEqual([r["값"] for r in clean.mask_small(rows)[0]], ["<10", "3"])
+
+    def test_zero_and_big_stay(self):
+        self.assertEqual(clean.mask_small([{"학생수": "0"}, {"학생수": "1,234"}])[1], 0)
+
+    def test_person_rows_not_public(self):
+        out, _, _, why = clean.clean([{"성별": "여", "연령": "11", "신청과목": "수영"}], "1")
+        self.assertTrue(why and not out)
+
+    def test_region(self):
+        self.assertEqual(clean.region({"도로명주소": "(14500) 경기도 부천시 원미구 1"}), ("경기도", "부천시"))
+        self.assertEqual(clean.region({"시도명": "경기", "시군구명": "부천시"}), ("경기도", "부천시"))
+        self.assertEqual(clean.region({"이름": "가"}), ("", ""))
+
+
+def zipped(files):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for n, t in files.items():
+            z.writestr(n, t)
+    return b.getvalue()
+
+
+class Tables(unittest.TestCase):
+    def test_cp949_and_title_row(self):
+        got, _ = tables.read("학교 현황,,\n학교명,주소,비고\n가초,부천,x\n".encode("cp949"), "csv")
+        self.assertEqual(got[0][1], [{"학교명": "가초", "주소": "부천", "비고": "x"}])
+
+    def test_zip_of_csv(self):
+        got, _ = tables.read(zipped({"a/1.csv": "가,나\n1,2\n", "읽기.txt": "x"}))
+        self.assertEqual(got[0][1], [{"가": "1", "나": "2"}])
+
+    def test_xlsx_two_sheets(self):
+        s = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' \
+            '<row><c r="A1" t="inlineStr"><is><t>학교</t></is></c><c r="C1" t="inlineStr"><is><t>수</t></is></c></row><row><c r="A2"><v>1</v></c><c r="C2"><v>2</v></c></row></sheetData></worksheet>'
+        got, _ = tables.read(zipped({"xl/workbook.xml": "x", "xl/worksheets/sheet1.xml": s, "xl/worksheets/sheet2.xml": s}))
+        self.assertEqual(len(got), 2)
+        self.assertEqual(got[0][1][0]["수"], "2")
+
+    def test_pdf_and_bomb(self):
+        self.assertEqual(tables.read(b"%PDF-1.4")[0], [])
+        old, tables.MAX_UNZIP = tables.MAX_UNZIP, 5
+        try:
+            self.assertEqual(tables.read(zipped({"a.csv": "가,나\n1,2\n"}))[0], [])
+        finally:
+            tables.MAX_UNZIP = old
+
+
+PAGE = "이용허락범위 <td>이용허락범위 제한 없음</td> fn_fileDataDown('{0}', 'u', 'F{0}', '1', '')"
+
+
+def web(csvs, broken=()):
+    """가짜 포털. csvs: 번호 → 내용"""
+    def http(url, data=None, **_):
+        pk = data["publicDataPk"] if data else url.split("/data/")[1].split("/")[0] if "/data/" in url else url.split("atchFileId=F")[1].split("&")[0]
+        if pk in broken:
+            raise OSError("끊김")
+        if data:
+            return json.dumps({"status": True, "atchFileId": "F" + pk, "fileDetailSn": "1", "dataSetFileDetailInfo": {"dataNm": "가"}}).encode()
+        return PAGE.format(pk).encode() if "/data/" in url else csvs[pk]
+    return http
+
+
+class Files(unittest.TestCase):
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory()
+        self.d = self.t.name
+
+    def tearDown(self):
+        self.t.cleanup()
+
+    def cat(self, pks, lic="이용허락범위 제한 없음", day="2026-01-01"):
+        os.makedirs(os.path.join(self.d, "catalog"), exist_ok=True)
+        rows = [{"pk": p, "유형": "FILE", "갈래": "학교 기본", "자료": "학교 현황", "기관": "부천시", "확장자": "csv", "수정일": day, "이용허락범위": lic,
+                 "원천": f"https://www.data.go.kr/data/{p}/fileData.do"} for p in pks]
+        pf.write_csv(os.path.join(self.d, "catalog", "edu_catalog.csv"), rows, catalog.COLS)
+
+    def go(self, http, **kw):
+        return pf.run(self.d, http=http, delay=0, log=lambda *a: None, **{"today": "2026-12-23", **kw})
+
+    def states(self):
+        return {s["pk"]: s["상태"] for s in pf.load(os.path.join(self.d, "data", "portal", "_state.csv"))}
+
+    def test_network_error_goes_on_and_resumes(self):
+        """망 오류가 나도 끝까지 간다. 다음 실행은 받은 것을 다시 받지 않는다."""
+        self.cat("123")
+        ok = {p: "학교명,주소,학생수\n가초,경기도 부천시 1,5\n나초,서울특별시 중구 1,50\n".encode() for p in "123"}
+        m = self.go(web(ok, broken="2"))
+        self.assertEqual(self.states(), {"1": "성공", "2": "실패", "3": "성공"})
+        self.assertEqual((m["남은 것"], m["건수"], m["가린 칸"]), (0, 4, 2))
+        with gzip.open(os.path.join(self.d, "data/portal/1/1.csv.gz"), "rt", encoding="utf-8-sig") as f:
+            self.assertEqual([r["학생수"] for r in csv.DictReader(f)], ["<10", "50"])
+        self.assertTrue(os.path.exists(os.path.join(self.d, "data/portal/1/by_sigungu.csv")))
+        self.assertEqual(self.go(web(ok))["이번에 본 것"], 0)
+        self.assertEqual(self.go(web(ok), today="2026-12-31")["이번에 본 것"], 1)
+        self.assertEqual(self.states()["2"], "성공")
+
+    def test_failed_refresh_keeps_old_files(self):
+        self.cat("1")
+        ok = {"1": "학교명,주소\n가초,부천\n".encode()}
+        self.go(web(ok))
+        self.cat("1", day="2026-02-01")
+        self.go(web(ok, broken="1"))
+        self.assertTrue(os.path.exists(os.path.join(self.d, "data/portal/1/1.csv.gz")))
+
+    def test_no_derivative_is_link_only(self):
+        self.cat("1", lic="공공저작물 : 출처표시, 변경금지 (제 3유형)")
+        self.go(web({"1": b"x"}))
+        self.assertEqual(self.states()["1"], "주소만")
+        self.assertEqual(os.listdir(os.path.join(self.d, "data/portal/1")), ["meta.json"])
+
+    def test_portal_down_stops_without_marking(self):
+        pks = [str(i) for i in range(100, 140)]
+        self.cat(pks)
+        m = self.go(web({}, broken=pks))
+        self.assertEqual(self.states(), {})
+        self.assertFalse(m["이어 달리기"])
+        self.assertEqual(m["남은 것"], 40)
+
+    def test_space_limit(self):
+        self.cat("12")
+        self.assertIn("edu-files", self.go(web({}), full=-1)["멈춘 까닭"])
+
+    def test_standard(self):
+        def http(url, data=None, **_):
+            if "columList" in url:
+                return json.dumps({"totalCount": 2, "tableVO": {"colNmList": "SCHUL_NM,위도", "svcTableNm": "t"}}).encode()
+            return json.dumps([{"SCHUL_NM": "가", "위도": "37.1"}, {"SCHUL_NM": "나", "위도": "37.2"}]).encode()
+        self.assertEqual(len(pf.standard_rows("9", http)[0]), 2)
+
+
+class Http(unittest.TestCase):
+    def test_retry_then_ok(self):
+        calls = []
+
+        class R(io.BytesIO):
+            pass
+
+        def opener(req, timeout):
+            calls.append(1)
+            if len(calls) < 3:
+                raise OSError("끊김")
+            return R(b"ok")
+        self.assertEqual(fetch.http("https://x", wait=0, opener=opener), b"ok")
+
+
+class PublicData(unittest.TestCase):
+    """올라간 자료에 공개하면 안 되는 칸이 없는지 본다."""
+    def test_no_forbidden_columns(self):
+        root = os.path.join(os.path.dirname(__file__), "..", "data")
+        bad = []
+        for a, _, fs in os.walk(root):
+            for f in fs:
+                if f.endswith(".csv.gz"):
+                    with gzip.open(os.path.join(a, f), "rt", encoding="utf-8-sig", newline="") as g:
+                        bad += [(a, c) for c in next(csv.reader(g), []) if clean.DROP.search(c)]
+        self.assertEqual(bad, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,9 +2,6 @@ name: probe
 # 새 원천이 Actions 에서 열리는지, 키가 등록됐는지(값은 안 찍음) 본다. 저장소에 쓰지 않는다.
 on:
   workflow_dispatch:
-  push:
-    branches: ["claude/project-thread-7glyqn"]
-    paths: ["catalog/probe_urls.txt"]
 permissions:
   contents: read
 concurrency: { group: "${{ github.workflow }}", cancel-in-progress: false }
@@ -21,4 +18,4 @@ jobs:
       CHILDINFO_KEY: ${{ secrets.CHILDINFO_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 collectors/peek.py && python3 collectors/catalog.py && python3 -c "import csv;[print('C|'+'|'.join(r[k] for k in ('pk','갈래','자료','내려받기수','신청 구분','심의','이용허락범위','이미 있음'))) for r in csv.DictReader(open('catalog/edu_catalog.csv',encoding='utf-8-sig')) if r['유형']!='FILE']"
+      - run: python3 collectors/probe.py

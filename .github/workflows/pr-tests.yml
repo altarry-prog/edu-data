@@ -1,0 +1,18 @@
+name: pr-tests
+# PR 마다 전체 시험. 키를 쓰지 않고, 읽기 권한만 갖고, 수집은 하지 않는다.
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 시험
+        run: python3 -m unittest discover -s tests

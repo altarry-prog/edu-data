@@ -1,4 +1,4 @@
-# 3차
+# 교육 원천이 Actions 에서 열리는지 볼 주소(한 줄에 하나)
 https://www.data.go.kr/data/15062804/fileData.do
 https://open.neis.go.kr/hub/schoolInfo?Type=json&pIndex=1&pSize=5
 https://open.neis.go.kr/portal/mainPage.do
