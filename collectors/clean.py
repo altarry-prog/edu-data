@@ -120,6 +120,27 @@ def mask_small(rows, name=""):
     return rows, n
 
 
+RAW = re.compile(r"raw\s*data|원\s*자료|원시\s*(?:자료|데이터)|마이크로\s*데이터|표본\s*조사", re.I)
+HISTORY = re.compile(r"한국사|국사편찬|독립운동|역사")
+_COUNT = re.compile(r"(?:학생|인원|응답자|검사|교원|직원|대상자|명)\s*수|인원|합계|비율|평균")
+
+
+def people_table(cols, name=""):
+    """학생, 교직원, 설문 응답자마다 한 줄인 표인가. 이름이 없어도 올리지 않는다. 역사 인물 자료는 본다."""
+    if HISTORY.search(name):
+        return False
+    c = [re.sub(r"[\s\ufeff]+", "", str(x)) for x in cols]
+    has = lambda p: any(re.search(p, x, re.I) for x in c)  # noqa: E731
+    if has(r"^생년월일|^고유식별번호|^응답자(?:번호|ID|아이디)|^학생(?:ID|아이디|번호)$"):
+        return True
+    if sum(bool(re.match(r"(?:s?q|문|문항)_?\d", x, re.I)) for x in c) >= 5:
+        return True
+    if any(_COUNT.search(x) for x in c):
+        return False
+    return (has(r"^성별$|^gen(?:der)?$") and has(r"^(?:키|신장|몸무게|체중)")) or (has(r"^직종") and has(r"^근무연수|^근속")) or \
+        bool(RAW.search(name) and has(r"^성별$|^gen(?:der)?$|^연령$|^나이$"))
+
+
 def wordy(rows, c):
     v = [len(str(r.get(c))) for r in rows[:500] if r.get(c)]
     return bool(v) and sum(v) / len(v) > LONG
@@ -128,7 +149,7 @@ def wordy(rows, c):
 def clean(rows, pk, name=""):
     """원천 줄 → (올릴 줄, 뺀 칸, 가린 칸 수, 통째로 안 올리는 까닭)."""
     cols = list(dict.fromkeys(k for r in rows for k in r))
-    if PEOPLE.search(name) and "합성데이터" not in name:
+    if (PEOPLE.search(name) or people_table(cols, name)) and "합성데이터" not in name:
         return [], cols, 0, "사람마다 한 줄인 자료로 보임"
     keep = [c for c in cols if not DROP.search(str(c)) and not wordy(rows, c)]
     out = [{k: scrub_names(scrub(r.get(k, "")), k) for k in keep} for r in rows]

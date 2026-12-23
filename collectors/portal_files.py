@@ -33,7 +33,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 STATE = ["pk", "유형", "갈래", "자료", "기관", "수정일", "이용조건", "상태", "건수", "가린 칸", "크기", "비고", "수집일", "원천"]
 NO_DERIV = re.compile(r"제\s*[34]\s*유형|변경\s*금지")
 LICENSE = re.compile(r"이용허락범위(?:</[^>]+>|<[^>]+>|\s)*([^<]{2,60})")
-BIG = 1024 * 1024              # 정리본이 이보다 크면 Release 에 둔다
+BIG = 100 * 1024              # 정리본이 이보다 크면 Release 에 둔다
 FULL = 400 * 1024 * 1024       # data/ 가 이만큼 차면 멈춘다(저장소 한도 500MB)
 RETRY_DAYS, ITEM_SEC = 7, 300
 DOWNLOAD = "https://www.data.go.kr/download/"
@@ -93,6 +93,19 @@ def write_csv(path, rows, cols, gz=False):
     else:
         with open(path, "wb") as f:
             f.write(b)
+
+
+def withdraw(final, parts, put):
+    """앞 판에서 Release 에 올렸는데 이번에는 올리지 않는 표가 있으면, 그 파일을 안내 한 줄로 덮어쓴다."""
+    try:
+        with open(os.path.join(final, "meta.json"), encoding="utf-8") as f:
+            old = [p.get("파일") or "" for p in json.load(f).get("표", [])]
+    except (OSError, ValueError):
+        return
+    now = {p.get("파일") for p in parts}
+    for u in old:
+        if u.startswith("http") and u not in now:
+            put(*u.split("/")[-2:], gzip.compress("안내\n공개 기준에 맞지 않아 내린 표입니다\n".encode("utf-8-sig"), mtime=0))
 
 
 def one(c, out, http, today, put=release.put):
@@ -164,6 +177,7 @@ def one(c, out, http, today, put=release.put):
         meta["원본 sha256"] = sha
     with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
+    withdraw(final, parts, put)
     shutil.rmtree(final, ignore_errors=True)
     os.rename(tmp, final)
     return st

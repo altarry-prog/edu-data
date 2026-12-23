@@ -64,6 +64,21 @@ class Clean(unittest.TestCase):
         self.assertTrue(clean.clean([{"가": "나"}], "1", "하남시 묻고답하기 정보")[3])
         self.assertFalse(clean.clean([{"가": "나"}], "1", "이용자별 도서대출정보_합성데이터")[3])
 
+    def test_people_tables(self):
+        for cols, name in ((["학년도", "학교ID", "성별", "생년월일", "키"], "건강검사"), (["학년", "성별", "키"], "검사"), (["지역", "gen"] + [f"q{i}" for i in range(6)], "진로교육 현황"),
+                           (["시도명", "직종", "근무연수"], "실태조사")):
+            self.assertTrue(clean.clean([dict.fromkeys(cols, "1")], "1", name)[3], cols)
+        for cols, name in ((["구분", "성별", "키(cm)", "검사인원수"], "조사결과"), (["학교명", "성별", "학생수"], "표본조사"), (["이름", "생년월일"], "한국사 인물")):
+            self.assertFalse(clean.people_table(cols, name), cols)
+
+    def test_withdraw_overwrites_release(self):
+        put = []
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "meta.json"), "w", encoding="utf-8") as f:
+                json.dump({"표": [{"파일": "https://x/download/portal-0/1_1.csv.gz"}, {"파일": "2.csv.gz"}]}, f)
+            pf.withdraw(d, [{"정리본": "올리지 않음"}], lambda *a: put.append(a[:2]))
+        self.assertEqual(put, [("portal-0", "1_1.csv.gz")])
+
     def test_names_in_text(self):
         for v in ("제3대 홍길동 교장 취임", "교장 홍길동", "강사: 홍길동 / 재료비", "홍길동 선생님"):
             self.assertNotIn("홍길동", clean.scrub_names(v))
@@ -289,6 +304,35 @@ class World(unittest.TestCase):
             self.assertTrue(world.DROP.search(c), c)
         for c in ("COORDINATE", "nom_etablissement", "nom_regroupement", "economy", "country_name"):
             self.assertFalse(world.DROP.search(c), c)
+
+    def test_person_values_dropped_and_people_rows_skipped(self):
+        who = ["Mr. PANG Chor-fu", "HO Yin-ping, Anita", "Abbott, John", "Nelly DUPONT"]
+        b = "Name,School\n" + "".join(f"{w}{x},S{x}\n" if "," not in w else f'"{w}{x}",S{x}\n' for w in who for x in "abc")
+        _, n, gone, _ = world.tidy(b.encode() + b"")
+        self.assertEqual((n, gone), (12, ["Name"]))
+        self.assertEqual(world.tidy(b"Name,v\n" + b"".join(b"Alpha School %d,1\n" % i for i in range(20)))[2], [])
+        with self.assertRaises(world.Skip):
+            world.tidy(b"NAME,FATHER\nA,B\n")
+        for c in ("Phone", "phone_number", "FAXNUMMER", "姓名", "校監姓名", "电话", "name_of_school_principal", "latlng", "mail"):
+            self.assertTrue(world.DROP.search(c), c)
+        for c in ("population", "francophone", "Principal_network", "libelle_long", "relative_access", "負責單位", "SCHOOL NAME"):
+            self.assertFalse(world.DROP.search(c), c)
+
+    def test_big5(self):
+        z = world.tidy("學校,數\n明愛,3\n".encode("big5"), alt=world.CHINESE["taiwan"])[0]
+        self.assertIn("明愛", gzip.decompress(z).decode())
+
+    def test_old_big_body_moves_to_release(self):
+        with tempfile.TemporaryDirectory() as d:
+            make = lambda h: [world.item("a", "가", "1", load=lambda: b"a,b\n1,2\n")]  # noqa: E731
+            world_run(make, d)
+            keep, world.SMALL = world.SMALL, 5
+            try:
+                m = world_run(make, d, put=lambda t, n, b: "https://r/a")
+            finally:
+                world.SMALL = keep
+            self.assertEqual(m["Release 표"], 1)
+            self.assertFalse(os.path.exists(os.path.join(d, "data", "world", "x", "a.csv.gz")))
 
     def test_release_retries_then_gives_url(self):
         class R:
