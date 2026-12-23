@@ -1,0 +1,18 @@
+{
+ "자료": "영국 교육부 교육 통계(Explore education statistics)",
+ "원천": "https://explore-education-statistics.service.gov.uk",
+ "수집일": "2026-12-23",
+ "기준일": "표마다 갱신일(catalog.csv)",
+ "이용조건": "Open Government Licence v3.0",
+ "상태": "일부",
+ "건수": 2686750,
+ "목록": 163,
+ "상태별": {
+  "성공": 3,
+  "목록만": 1,
+  "대기": 159
+ },
+ "크기 MB": 22.0,
+ "가린 칸": 0,
+ "비고": ""
+}
