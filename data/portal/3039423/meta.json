@@ -1,0 +1,40 @@
+{
+ "자료": "교육부 국사편찬위원회_한국역사용어시소러스 정보",
+ "제공기관": "교육부 국사편찬위원회",
+ "번호": "3039423",
+ "갈래": "교육 일반",
+ "원천": "https://www.data.go.kr/data/3039423/fileData.do",
+ "수집일": "2026-12-23",
+ "기준일": "2026-09-30",
+ "이용조건": "공공저작물 : 출처표시 (제 1유형)/인공지능 학습용",
+ "원본 크기": 4710509,
+ "상태": "성공",
+ "건수": 62409,
+ "비고": "",
+ "표": [
+  {
+   "표": "??? ???????_?????????? ??.csv 표",
+   "건수": 62409,
+   "뺀 칸": [],
+   "가린 칸": 0,
+   "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-3/3039423_1.csv.gz",
+   "칸": [
+    "term_id",
+    "topterm_id",
+    "term_name",
+    "term_kind",
+    "term_ch",
+    "term_remark",
+    "term_attr",
+    "term_year",
+    "term_times",
+    "term_lk",
+    "term_desc",
+    "term_user",
+    "term_created",
+    "term_reference"
+   ]
+  }
+ ],
+ "원본 sha256": "bb85f3cff3698ecb267be80a2feca97f5f22dcf3726df660adf39bb3252a6941"
+}
