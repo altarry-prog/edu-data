@@ -1,21 +1,28 @@
-"""(임시) 전체 목록 파일의 꼴 보기"""
-import collections, csv, io, re, sys, os
+"""(임시) 키 안내에 쓸 화면 보기"""
+import html, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch
-b, how = fetch.portal_file("https://www.data.go.kr/data/15062804/fileData.do")
-print("받음", b and len(b), how, b[:8] if b else "")
-if b:
-    t = None
-    for e in ("utf-8-sig", "cp949"):
-        try: t = b.decode(e); break
-        except UnicodeDecodeError: pass
-    t = t or b.decode("cp949", "replace")
-    rows = list(csv.DictReader(io.StringIO(t, newline="")))
-    print("줄", len(rows)); print("칸", list(rows[0])); print("예", rows[0])
-    print("유형", collections.Counter(r.get("목록유형") for r in rows))
-    W = re.compile("교육|학교|학생|유치원|학원|평생학습|학습|늘봄|돌봄|교원|장학|대학|문해|독서")
-    E = [r for r in rows if W.search(r.get("목록명", "")) or r.get("분류체계", "").startswith("교육")]
-    print("교육", len(E), collections.Counter(r.get("목록유형") for r in E))
-    for r in E:
-        if r.get("목록유형") != "FILE":
-            print("API|", "|".join(str(r.get(k, ""))[:70] for k in ("목록유형", "목록 URL", "기관명", "목록명", "분류체계", "다운로드_활용신청건수", "목록 수정일")))
+def show(u, enc="utf-8", n=4000, data=None, pat=None):
+    try:
+        t = fetch.http(u, data, timeout=30, tries=2).decode(enc, "replace")
+    except Exception as e:
+        print("##", u, "못 엶", type(e).__name__, str(e)[:100]); return
+    if pat:
+        print("##", u, len(t)); 
+        for m in list(dict.fromkeys(re.findall(pat, t)))[:120]: print("  ", str(m)[:200])
+        return
+    t = re.sub(r"(?s)<(script|style).*?</\1>", " ", t); t = html.unescape(re.sub(r"<[^>]+>", " ", t)); t = re.sub(r"\s+", " ", t)
+    print("##", u, "|", t[:n])
+show("https://www.schoolinfo.go.kr/ng/go/pnnggo_a01_l0.do", "cp949", pat=r"(?s)(?:fn_\w+|go\w+|javascript:\w+)\([^)]{1,80}\)[^<]{0,5}[^>]*>\s*([^<]{2,60})")
+show("https://www.schoolinfo.go.kr/ng/go/pnnggo_a01_l0.do", "cp949", pat=r"apiType[^<\n]{0,120}")
+show("https://www.schoolinfo.go.kr/ng/go/pnnggo_a01_l0.do", "cp949", n=6000)
+show("https://open.neis.go.kr/portal/guide/actKeyPage.do", n=3000)
+show("https://open.neis.go.kr/portal/guide/apiGuidePage.do", n=3000)
+show("https://www.eduinfo.go.kr/portal/open/openData/openApiPage.do", n=5000)
+show("https://www.eduinfo.go.kr/portal/open/openData/openApiPage.do", pat=r"requestType=\w+|infId=\w+|openApi\w+\.do[^\"']{0,60}")
+show("https://kosis.kr/openapi/introduce/introduce_01List.do", n=3000)
+show("https://e-childschoolinfo.moe.go.kr/openApi/openApiIntro.do", n=2500)
+show("https://kess.kedi.re.kr/contents/dataset", n=3000)
+show("https://kess.kedi.re.kr/contents/dataset", pat=r"(?:href|onclick)=\"[^\"]{5,160}\"")
+show("https://www.career.go.kr/cnet/front/openapi/openApiUseGuideCenter.do", n=1800)
+show("https://open.law.go.kr/LSO/information/guide.do", n=3000)

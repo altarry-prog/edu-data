@@ -21,5 +21,4 @@ jobs:
       CHILDINFO_KEY: ${{ secrets.CHILDINFO_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 collectors/peek.py
-      - run: timeout 600 python3 collectors/probe.py
+      - run: python3 collectors/peek.py && python3 collectors/catalog.py && python3 -c "import csv;[print('C|'+'|'.join(r[k] for k in ('pk','갈래','자료','내려받기수','신청 구분','심의','이용허락범위','이미 있음'))) for r in csv.DictReader(open('catalog/edu_catalog.csv',encoding='utf-8-sig')) if r['유형']!='FILE']"
