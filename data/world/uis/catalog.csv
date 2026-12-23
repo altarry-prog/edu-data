@@ -1,0 +1,13 @@
+﻿id,제목,갱신일,이용조건,주소,상태,줄,크기,자리,뺀 칸,가린 칸,비고,수집일
+SDG_COUNTRY,UNESCO UIS SDG: SDG_COUNTRY.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/SDG.zip,성공,241,2319,본문,,0,,2026-12-23
+SDG_DATA_NATIONAL,UNESCO UIS SDG: SDG_DATA_NATIONAL.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/SDG.zip,성공,1678896,16258019,https://github.com/altarry-prog/edu-data/releases/download/world-uis/SDG_DATA_NATIONAL.csv.gz,,0,,2026-12-23
+SDG_DATA_REGIONAL,UNESCO UIS SDG: SDG_DATA_REGIONAL.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/SDG.zip,성공,604301,7553934,https://github.com/altarry-prog/edu-data/releases/download/world-uis/SDG_DATA_REGIONAL.csv.gz,,0,,2026-12-23
+SDG_LABEL,UNESCO UIS SDG: SDG_LABEL.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/SDG.zip,대기,,,,,,,
+SDG_REGION,UNESCO UIS SDG: SDG_REGION.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/SDG.zip,대기,,,,,,,
+OPRI_COUNTRY,UNESCO UIS OPRI: OPRI_COUNTRY.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/OPRI.zip,대기,,,,,,,
+OPRI_DATA_NATIONAL,UNESCO UIS OPRI: OPRI_DATA_NATIONAL.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/OPRI.zip,대기,,,,,,,
+OPRI_DATA_REGIONAL,UNESCO UIS OPRI: OPRI_DATA_REGIONAL.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/OPRI.zip,대기,,,,,,,
+OPRI_LABEL,UNESCO UIS OPRI: OPRI_LABEL.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/OPRI.zip,대기,,,,,,,
+OPRI_REGION,UNESCO UIS OPRI: OPRI_REGION.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/OPRI.zip,대기,,,,,,,
+SDG_METADATA,UNESCO UIS SDG: SDG_METADATA.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/SDG.zip,대기,,,,,,,
+OPRI_METADATA,UNESCO UIS OPRI: OPRI_METADATA.csv,202611,"UNESCO UIS, CC BY-SA 3.0 IGO",https://download.uis.unesco.org/bdds/202611/OPRI.zip,대기,,,,,,,
