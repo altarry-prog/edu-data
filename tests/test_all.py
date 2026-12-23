@@ -65,6 +65,11 @@ class Clean(unittest.TestCase):
         self.assertTrue(clean.clean([{"가": "나"}], "1", "하남시 묻고답하기 정보")[3])
         self.assertFalse(clean.clean([{"가": "나"}], "1", "이용자별 도서대출정보_합성데이터")[3])
 
+    def test_account_and_plate_columns(self):
+        """2026-12-24: 직원 계정·아이피·통학차량 번호 칸이 올라가 있었다. 뺀다. 시설·글 번호 칸은 둔다."""
+        row = dict.fromkeys(["학교명", "수정ID", "승인자ID", "최초등록아이디", "아이피", "아이피주소", "차량번호", "시설ID", "글번호"], "1")
+        self.assertEqual(list(clean.clean([row], "1", "학교 현황")[0][0]), ["학교명", "시설ID", "글번호"])
+
     def test_people_tables(self):
         for cols, name in ((["학년도", "학교ID", "성별", "생년월일", "키"], "건강검사"), (["학년", "성별", "키"], "검사"), (["지역", "gen"] + [f"q{i}" for i in range(6)], "진로교육 현황"),
                            (["시도명", "직종", "근무연수"], "실태조사")):
