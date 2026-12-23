@@ -13,6 +13,7 @@ import catalog  # noqa: E402
 import clean  # noqa: E402
 import fetch  # noqa: E402
 import portal_files as pf  # noqa: E402
+import release  # noqa: E402
 import tables  # noqa: E402
 import world  # noqa: E402
 
@@ -218,7 +219,7 @@ class Http(unittest.TestCase):
 
 def world_run(items, d, **k):
     src = {"x": ("시험", "https://x", "CC BY 4.0", items, 0, k.pop("org", False))}
-    return world.collect("x", root=d, http=None, today=k.pop("today", "2026-12-23"), log=lambda *_: None, sleep=lambda *_: None, sources=src, **k)
+    return world.collect("x", root=d, http=None, today=k.pop("today", "2026-12-23"), log=lambda *_: None, sleep=lambda *_: None, sources=src, put=k.pop("put", None), **k)
 
 
 def boom():
@@ -254,10 +255,32 @@ class World(unittest.TestCase):
             self.assertEqual(m["상태별"], {"목록만": 1, "성공": 1})
 
     def test_tidy_masks_school_rows(self):
-        b = "nom;telephone;latitude;nb_eleves_filles;nb_eleves_garcons;nb_eleves_total;taux_eleves\nA;01;48.1;4;30;34;7\n".encode()
+        b = "nom_etablissement;telephone;latitude;nb_eleves_filles;nb_eleves_garcons;nb_eleves_total;taux_eleves\nA;01;48.1;4;30;34;7\n".encode()
         z, n, gone, hid = world.tidy(b, None, True)
-        self.assertEqual(gzip.decompress(z).decode().split(), ["nom,nb_eleves_filles,nb_eleves_garcons,nb_eleves_total,taux_eleves", "A,<10,가림,34,7"])
+        self.assertEqual(gzip.decompress(z).decode().split(), ["nom_etablissement,nb_eleves_filles,nb_eleves_garcons,nb_eleves_total,taux_eleves", "A,<10,가림,34,7"])
         self.assertEqual((n, gone, hid), (1, ["telephone", "latitude"], 2))
+
+    def test_big_table_goes_to_release(self):
+        big = b"a,b\n" + b"".join(b"%d,%s\n" % (i, os.urandom(20).hex().encode()) for i in range(60000))
+        put = []
+        with tempfile.TemporaryDirectory() as d:
+            m = world_run(lambda h: [world.item("a", "가", "1", load=lambda: big)], d, put=lambda t, n, b: put.append((t, n)) or "https://r/a")
+            self.assertEqual((put, m["Release 표"], m["상태"]), ([("world-x", "a.csv.gz")], 1, "성공"))
+            world_run(lambda h: [world.item("a", "가", "1", load=boom)], d)
+            self.assertEqual(world.read_cat(os.path.join(d, "data", "world", "x", "catalog.csv"))["a"]["상태"], "성공")
+
+    def test_person_columns_dropped(self):
+        for c in ("prenom", "nom", "prenom_nom", "orcid", "auteur", "principal_name", "coordonnees"):
+            self.assertTrue(world.DROP.search(c), c)
+        for c in ("COORDINATE", "nom_etablissement", "nom_regroupement", "economy", "country_name"):
+            self.assertFalse(world.DROP.search(c), c)
+
+    def test_release_retries_then_gives_url(self):
+        class R:
+            def __init__(self, c):
+                self.returncode, self.stderr = c, ""
+        codes = iter([1, 0, 1, 0])
+        self.assertTrue(release.put("t", "n.gz", b"x", gh=lambda *a: R(next(codes)), sleep=lambda *_: None).endswith("/t/n.gz"))
 
     def test_tidy_rejects_html(self):
         with self.assertRaises(RuntimeError):

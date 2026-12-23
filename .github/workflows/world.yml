@@ -19,8 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
+      GH_TOKEN: ${{ github.token }}
       ONLY: ${{ github.event.inputs.only }}
-      MAX: ${{ github.event.inputs.max || (github.event_name == 'push' && '4') || '0' }}
+      MAX: ${{ github.event.inputs.max || (github.event_name == 'push' && '3') || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -42,7 +43,6 @@ jobs:
           exit 1
       - name: 남았으면 다음 실행
         if: ${{ success() && github.ref == 'refs/heads/main' && env.MAX == '0' }}
-        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           MORE=$(python3 -c "import json;print(json.load(open('data/world/meta.json'))['이어 달리기'])")
           [ "$MORE" = True ] && gh workflow run world.yml --ref main -R "$GITHUB_REPOSITORY" -f only="$ONLY" || echo "이어 달리기 없음"

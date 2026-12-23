@@ -26,13 +26,14 @@ import urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean  # noqa: E402
 import fetch  # noqa: E402
+import release  # noqa: E402
 import tables  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 STATE = ["pk", "유형", "갈래", "자료", "기관", "수정일", "이용조건", "상태", "건수", "가린 칸", "크기", "비고", "수집일", "원천"]
 NO_DERIV = re.compile(r"제\s*[34]\s*유형|변경\s*금지")
 LICENSE = re.compile(r"이용허락범위(?:</[^>]+>|<[^>]+>|\s)*([^<]{2,60})")
-BIG = 8 * 1024 * 1024          # 정리본이 이보다 크면 본문에 두지 않는다
+BIG = 1024 * 1024              # 정리본이 이보다 크면 Release 에 둔다
 FULL = 400 * 1024 * 1024       # data/ 가 이만큼 차면 멈춘다(저장소 한도 500MB)
 RETRY_DAYS, ITEM_SEC = 7, 300
 DOWNLOAD = "https://www.data.go.kr/download/"
@@ -94,7 +95,7 @@ def write_csv(path, rows, cols, gz=False):
             f.write(b)
 
 
-def one(c, out, http, today):
+def one(c, out, http, today, put=release.put):
     """자료 하나 → 상태 줄. 폴더는 새로 다 쓴 다음에 바꿔 끼운다(실패해도 앞 판이 남는다)."""
     st = {**{k: c.get(k, "") for k in STATE}, "이용조건": c.get("이용허락범위", ""), "수집일": today, "상태": "실패", "건수": "", "가린 칸": "", "크기": "", "비고": ""}
     page, total = None, None
@@ -142,8 +143,8 @@ def one(c, out, http, today):
             write_csv(p, good, cols, gz=True)
             part.update({"파일": f"{i}.csv.gz", "칸": cols})
             if os.path.getsize(p) > BIG:
-                part["정리본"] = f"본문에 두지 않음: {os.path.getsize(p) // 1048576}MB"
-                part.pop("파일")
+                with open(p, "rb") as h:   # Release 하나에 1,000개까지라 번호 끝자리로 열 묶음
+                    part["파일"] = put(f"portal-{c['pk'][-1]}", f"{c['pk']}_{i}.csv.gz", h.read())
                 os.remove(p)
             else:
                 size += os.path.getsize(p)
