@@ -1,0 +1,159 @@
+"""이미 올린 표를 지금의 규칙으로 다시 거른다(원천에서 다시 받지 않는다).
+
+- 대상: catalog/recheck.json 에 적은 자료만. {"판": "...", "portal": [번호], "world": {원천: [표 id]}}
+- 저장소 본문의 표는 새로 쓰고, Release 의 표는 같은 이름으로 덮어쓴다. 통째로 내리는 표는 안내 한 줄로 덮는다.
+- 끝낸 것은 catalog/recheck_done.json 에 적어 다음 실행에서 건너뛴다. 한 건이 실패하면 적지 않고 다음에 다시 한다.
+사용: python3 collectors/reclean.py [--body]   (--body: 본문 표만 고치고 상태표와 끝낸 목록은 건드리지 않는다)
+"""
+import argparse
+import csv
+import datetime as dt
+import gzip
+import io
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clean  # noqa: E402
+import portal_files as pf  # noqa: E402
+import release  # noqa: E402
+import world  # noqa: E402
+
+NOTICE = gzip.compress("안내\n공개 기준에 맞지 않아 내린 표입니다\n".encode("utf-8-sig"), mtime=0)
+
+
+def load(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except OSError:
+        return default
+
+
+def save(path, d):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+
+
+def portal(d, pk, http, put, body):
+    """자료 하나. 본문 표만 볼 때(body)는 Release 표를 그대로 둔다. 돌려주는 값은 새 meta."""
+    meta = load(os.path.join(d, "meta.json"), None)
+    if not meta:
+        return None
+    for p in meta["표"]:
+        u = p.get("파일") or ""
+        far = u.startswith("http")
+        if not u or (far and body):
+            continue
+        if far:
+            old = http(u)
+        else:
+            with open(os.path.join(d, u), "rb") as f:
+                old = f.read()
+        rows = list(csv.DictReader(io.StringIO(gzip.decompress(old).decode("utf-8-sig"), newline="")))
+        good, gone, n, why = clean.clean(rows, pk, meta["자료"])
+        if why:
+            if far:
+                put(*u.split("/")[-2:], NOTICE)
+            else:
+                os.remove(os.path.join(d, u))
+            for k in ("파일", "칸"):
+                p.pop(k, None)
+            p.update({"정리본": "올리지 않음: " + why, "뺀 칸": p.get("뺀 칸", []) + [c for c in gone if c not in p.get("뺀 칸", [])]})
+            continue
+        if good == rows and not gone:
+            continue
+        cols = [c for c in p["칸"] if c not in gone]
+        tmp = os.path.join(d, ".new.csv.gz")
+        pf.write_csv(tmp, good, cols, gz=True)
+        if far:
+            with open(tmp, "rb") as f:
+                put(*u.split("/")[-2:], f.read())
+            os.remove(tmp)
+        else:
+            os.replace(tmp, os.path.join(d, u))
+        p.update({"칸": cols, "뺀 칸": p.get("뺀 칸", []) + gone, "가린 칸": int(p.get("가린 칸") or 0) + n})
+    kept = [p for p in meta["표"] if "파일" in p]
+    if meta["상태"] in ("성공", "정리본 일부만", "정리본 없음") and meta["표"]:
+        meta["상태"] = "성공" if len(kept) == len(meta["표"]) else "정리본 일부만" if kept else "정리본 없음"
+        meta["비고"] = next((p["정리본"] for p in meta["표"] if "정리본" in p), "")
+    save(os.path.join(d, "meta.json"), meta)
+    return meta
+
+
+def foreign(d, name, r, http, put, body):
+    """해외 표 하나. r 은 catalog.csv 의 줄이고 고친 값을 바로 적는다."""
+    f = os.path.join(d, re.sub(r"[^\w.-]", "_", r["id"])[:120] + ".csv.gz")
+    far = r["자리"].startswith("http")
+    if r["상태"] != "성공" or (far and body):
+        return
+    if far:
+        old = http(r["자리"])
+    else:
+        with open(f, "rb") as h:
+            old = h.read()
+    raw = gzip.decompress(old)
+    z, _, gone, n = world.tidy(raw, ",", world.SOURCES[name][5], world.CHINESE.get(name, ()))
+    if gzip.decompress(z) == raw:
+        return
+    if far:
+        put(*r["자리"].split("/")[-2:], z)
+    else:
+        with open(f, "wb") as h:
+            h.write(z)
+    r.update({"크기": len(z), "뺀 칸": " | ".join(x for x in [r["뺀 칸"], *gone] if x)[:200], "가린 칸": int(r["가린 칸"] or 0) + n})
+
+
+def run(root=world.ROOT, http=world.get, put=release.replace, body=False, today=None, log=print):
+    want = load(os.path.join(root, "catalog", "recheck.json"), {})
+    path = os.path.join(root, "catalog", "recheck_done.json")
+    done = load(path, {})
+    if done.get("판") != want.get("판"):
+        done = {"판": want.get("판"), "끝낸 것": [], "실패": {}}
+    seen, bad = set() if body else set(done["끝낸 것"]), {}
+    base = os.path.join(root, "data", "portal")
+    state = {s["pk"]: s for s in pf.load(os.path.join(base, "_state.csv"))}
+    for pk in want.get("portal", []):
+        if f"portal/{pk}" in seen:
+            continue
+        try:
+            d = os.path.join(base, pk)
+            m = portal(d, pk, http, put, body)
+            if m and pk in state:
+                state[pk].update({"상태": m["상태"], "비고": m["비고"], "가린 칸": sum(int(p.get("가린 칸") or 0) for p in m["표"]),
+                                  "크기": sum(os.path.getsize(os.path.join(d, p["파일"])) for p in m["표"] if p.get("파일") and not p["파일"].startswith("http"))})
+            seen.add(f"portal/{pk}")
+        except Exception as e:  # noqa: BLE001  한 건 실패는 적고 넘어간다. 다음 실행에 다시
+            bad[f"portal/{pk}"] = f"{type(e).__name__}: {str(e)[:100]}"
+        log(f"portal/{pk} {bad.get(f'portal/{pk}', '끝')}")
+    for name, ids in want.get("world", {}).items():
+        d = os.path.join(root, "data", "world", name)
+        cat = world.read_cat(os.path.join(d, "catalog.csv"))
+        for i in ids:
+            k = f"world/{name}/{i}"
+            if k in seen or i not in cat:
+                continue
+            try:
+                foreign(d, name, cat[i], http, put, body)
+                seen.add(k)
+            except Exception as e:  # noqa: BLE001
+                bad[k] = f"{type(e).__name__}: {str(e)[:100]}"
+            log(f"{k} {bad.get(k, '끝')}")
+        if cat:
+            with open(os.path.join(d, "catalog.csv"), "w", encoding="utf-8-sig", newline="") as h:
+                w = csv.DictWriter(h, world.CAT, extrasaction="ignore")
+                w.writeheader()
+                w.writerows(cat.values())
+    if not body and want:
+        if state:
+            pf.write_csv(os.path.join(base, "_state.csv"), sorted(state.values(), key=lambda s: s["pk"]), pf.STATE)
+        save(path, {"판": want.get("판"), "날짜": today or dt.date.today().isoformat(), "끝낸 것": sorted(seen), "실패": bad})
+    return bad
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--body", action="store_true")
+    run(body=ap.parse_args().body)
