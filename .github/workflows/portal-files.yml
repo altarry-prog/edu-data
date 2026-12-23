@@ -7,9 +7,6 @@ on:
   workflow_dispatch:
     inputs:
       max: { description: "이번에 볼 자료 수(0 이면 시간만큼)", required: false, default: "0" }
-  push:   # (시험용) 병합 전에 뺀다
-    branches: ["claude/project-thread-7glyqn"]
-    paths: ["catalog/trial.txt"]
 permissions:
   contents: write   # data/, catalog/ 커밋
   actions: write    # 자기 자신을 이어서 부르기
@@ -29,7 +26,7 @@ jobs:
           D=$(python3 -c "import json;print(json.load(open('catalog/edu_catalog.meta.json'))['수집일'])" 2>/dev/null || echo 2000-01-01)
           [ "$D" \> "$(date -d '25 days ago' +%F)" ] || python3 collectors/catalog.py || [ -s catalog/edu_catalog.csv ]
       - name: 받기
-        env: { MAX: "${{ github.event.inputs.max || (github.event_name == 'push' && '400') || '0' }}" }
+        env: { MAX: "${{ github.event.inputs.max || '0' }}" }
         run: python3 -u collectors/portal_files.py --minutes 100 --max "$MAX"
       - name: 공개하면 안 되는 칸 다시 보기
         run: python3 -m unittest tests.test_all.PublicData

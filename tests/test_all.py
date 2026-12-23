@@ -14,6 +14,7 @@ import clean  # noqa: E402
 import fetch  # noqa: E402
 import portal_files as pf  # noqa: E402
 import tables  # noqa: E402
+import world  # noqa: E402
 
 ROW = {"목록키": "1", "목록유형": "FILE", "목록명": "", "분류체계": "", "제공기관": "", "확장자(데이터포맷)": "CSV", "수정일": "2026-01-01",
        "목록 URL": "https://www.data.go.kr/data/1/fileData.do", "관리부서 전화번호": "032-000-0000"}
@@ -215,6 +216,67 @@ class Http(unittest.TestCase):
         self.assertEqual(fetch.http("https://x", wait=0, opener=opener), b"ok")
 
 
+def world_run(items, d, **k):
+    src = {"x": ("시험", "https://x", "CC BY 4.0", items, 0, k.pop("org", False))}
+    return world.collect("x", root=d, http=None, today=k.pop("today", "2026-12-23"), log=lambda *_: None, sleep=lambda *_: None, sources=src, **k)
+
+
+def boom():
+    raise OSError("끊김")
+
+
+class World(unittest.TestCase):
+    def test_network_error_goes_on_and_resumes(self):
+        calls = []
+        ok = lambda: calls.append(1) or b"geo,2024\nKR,5\n"  # noqa: E731
+        make = lambda h: [world.item("a", "가", "1", load=boom), world.item("b", "나", "1", load=ok)]  # noqa: E731
+        with tempfile.TemporaryDirectory() as d:
+            m = world_run(make, d)
+            self.assertEqual((m["상태"], m["상태별"]), ("일부", {"실패": 1, "성공": 1}))
+            world_run(make, d)
+            self.assertEqual(len(calls), 1)
+            self.assertTrue(os.path.exists(os.path.join(d, "data", "world", "x", "b.csv.gz")))
+
+    def test_list_down_keeps_old(self):
+        with tempfile.TemporaryDirectory() as d:
+            world_run(lambda h: [world.item("b", "나", "1", load=lambda: b"a,b\n1,2\n")], d)
+            self.assertEqual(world_run(lambda h: boom(), d)["상태"], "일부")
+            self.assertEqual(len(world.read_cat(os.path.join(d, "data", "world", "x", "catalog.csv"))), 1)
+
+    def test_blocked_source_stops(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = world_run(lambda h: [world.item(i, "가", load=boom) for i in range(30)], d)
+            self.assertEqual(m["상태별"], {"실패": 12, "대기": 18})
+
+    def test_closed_licence_is_list_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = world_run(lambda h: [world.item("a", "가", load=lambda: b"a,b\n1,2\n", lic="CC BY-NC 4.0"), world.item("b", "나", load=lambda: b"a,b\n1,2\n", lic="Licence Ouverte v2.0")], d)
+            self.assertEqual(m["상태별"], {"목록만": 1, "성공": 1})
+
+    def test_tidy_masks_school_rows(self):
+        b = "nom;telephone;latitude;nb_eleves_filles;nb_eleves_garcons;nb_eleves_total;taux_eleves\nA;01;48.1;4;30;34;7\n".encode()
+        z, n, gone, hid = world.tidy(b, None, True)
+        self.assertEqual(gzip.decompress(z).decode().split(), ["nom,nb_eleves_filles,nb_eleves_garcons,nb_eleves_total,taux_eleves", "A,<10,가림,34,7"])
+        self.assertEqual((n, gone, hid), (1, ["telephone", "latitude"], 2))
+
+    def test_tidy_rejects_html(self):
+        with self.assertRaises(RuntimeError):
+            world.tidy(b"<!DOCTYPE html><html>,</html>")
+
+    def test_sdmx_list(self):
+        x = ('<s:Dataflows><s:Dataflow id="DSD_EAG" agencyID="OECD.EDU.IMEP" version="1.0" isFinal="true"><c:Name xml:lang="en">Enrolment</c:Name></s:Dataflow>'
+             '<s:Dataflow id="TAX" agencyID="OECD.CTP" version="1.0"><c:Name xml:lang="en">Tax</c:Name></s:Dataflow></s:Dataflows>').encode()
+        self.assertEqual([i["제목"] for i in world.OECD(lambda *a, **k: x)], ["Enrolment"])
+
+    def test_eurostat_list_and_table(self):
+        def http(u, **k):
+            return (b'"title"\t"code"\t"type"\t"last update"\n"  Pupils"\t"educ_uoe_enra01"\t"dataset"\t"01.12.2026"\n"Tax"\t"gov_x"\t"dataset"\t"1"\n'
+                    if "toc" in u else b"freq,geo\\TIME_PERIOD\t2023 \t2024 \nA,DE\t1 \t: \n")
+        got = world.eurostat(http)
+        self.assertEqual([x["id"] for x in got], ["educ_uoe_enra01"])
+        self.assertEqual(got[0]["load"]().decode().split(), ["freq,geo,2023,2024", "A,DE,1,:"])
+
+
 class PublicData(unittest.TestCase):
     """올라간 자료에 공개하면 안 되는 칸이 없는지 본다."""
     def test_no_forbidden_columns(self):
@@ -224,7 +286,8 @@ class PublicData(unittest.TestCase):
             for f in fs:
                 if f.endswith(".csv.gz"):
                     with gzip.open(os.path.join(a, f), "rt", encoding="utf-8-sig", newline="") as g:
-                        bad += [(a, c) for c in next(csv.reader(g), []) if clean.DROP.search(c)]
+                        drop = world.DROP if os.sep + "world" in a else clean.DROP
+                        bad += [(a, c) for c in next(csv.reader(g), []) if drop.search(c)]
         self.assertEqual(bad, [])
 
 

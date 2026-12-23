@@ -35,6 +35,11 @@ def scrub(v):
     return "" if COORD_PAIR.fullmatch(v) else PHONE.sub("[전화 지움]", EMAIL.sub("[메일 지움]", v))
 
 
+def scrub_mail(v):
+    """해외 표: 전자우편만 지운다(국내 전화 꼴은 코드 값과 헷갈린다)."""
+    return EMAIL.sub("[메일 지움]", v) if "@" in v else v
+
+
 def number(v):
     m = re.fullmatch(r"\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.0+)?\s*(?:명|인)?\s*", str(v or ""))
     return int(m.group(1).replace(",", "")) if m else None
