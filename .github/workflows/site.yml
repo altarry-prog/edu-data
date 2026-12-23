@@ -1,0 +1,40 @@
+name: site
+# 사이트(docs/)가 읽는 자료를 다시 만든다: 이미 받은 공개 자료만 읽음, 키 없음. 바뀐 것이 있을 때만 커밋한다.
+on:
+  schedule:
+    - cron: "10 23 * * *"   # 매일 08:10 (한국 시간)
+  workflow_run:             # 수집이 끝나면 바로 반영
+    workflows: ["portal-files", "world"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ["tools/build_site.py", ".github/workflows/site.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write   # docs/data 커밋
+concurrency: { group: "${{ github.workflow }}", cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: 시험
+        run: python3 -m unittest tests.test_site
+      - name: 자료 만들기
+        run: python3 -u tools/build_site.py
+      - name: 만든 자료 다시 보기
+        run: python3 -m unittest tests.test_site.Published
+      - name: 올리기
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
+          git commit -m "site: 사이트 자료 다시 만듦"
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep $((i * 5)); done
+          exit 1
