@@ -1,0 +1,139 @@
+"""색인 만들기(tools/build_catalog.py) 시험."""
+import csv
+import gzip
+import io
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import build_catalog as K  # noqa: E402
+
+CODES = {("경기도", "부천시"): "41190", ("경기도", "부천시 원미구"): "41192", ("인천광역시", "서해구"): "28275", ("인천광역시", "검단구"): "28290",
+         ("세종특별자치시", "세종특별자치시"): "36110", ("대구광역시", "군위군"): "27720", ("전남광주통합특별시", "동구"): "12210", ("강원특별자치도", "정선군"): "51770"}
+PLACES = [("시군구", {"부천시", "동구", "군위군"}), ("시도", {"경기", "강원", "전남"})]
+
+
+def put(root, path, rows=None, obj=None):
+    p = os.path.join(root, path)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    if obj is not None:
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False)
+    else:
+        K.write(p, rows)
+
+
+def std(i, name, addr, level="초등학교", office="경기도부천교육지원청"):
+    return {"SCHOOL_ID": i, "SCHOOL_NM": name, "SCHOOL_SE": level, "FOND_TYPE": "공립", "BNHH_SE": "본교", "OPER_STTUS": "운영", "FOND_DATE": "1990-03-01", "RDNMADR": addr, "LNMADR": "",
+            "CDDC_CODE": "7530000", "CDDC_NM": "경기도교육청", "EDC_SPORT": office, "EDC_SPORT_NM": office, "REFERENCE_DATE": "2026-10-01"}
+
+
+def meal(code, name, area, level="2"):
+    return {"정보공시 학교코드": code, "학교명": name, "지역": area, "학교급코드": level}
+
+
+class Rules(unittest.TestCase):
+    def test_open(self):
+        for lic, want in [("이용허락범위 제한 없음", "예"), ("공공저작물 : 출처표시 (제 1유형)/인공지능 학습용", "예"), ("공공저작물 : 출처표시, 상업적 이용금지 (제 2유형)", "예(비상업만)"),
+                          ("제3자 권리 포함 : 저작권 표시, 비영리, 변경금지/공공저작물 : 출처표시 (제 1유형)", "아니오(변경금지)"), ("", "미확인"),
+                          ("학교알리미 공시정보 OpenAPI. 출처표시 후 자유 이용", "미확인"), ("자료마다 catalog.csv", "자료마다 다름(catalog.csv)"), ("CC0", "예")]:
+            self.assertEqual(K.can_open(lic), want, lic)
+        self.assertTrue(K.can_open("이용허락범위 제한 없음", "정리본 없음").startswith("아니오"))
+        self.assertTrue(K.can_open("이용허락범위 제한 없음", closed=True).startswith("아니오"))
+
+    def test_unit_years_codes(self):
+        self.assertEqual(K.look([(["학교명", "시군구명", "학년도"], [{"학교명": "가", "시군구명": "나", "학년도": "2021"}, {"학년도": "2024"}])], "가", PLACES), ("학교", "2021~2024", 0))
+        self.assertEqual(K.look([(["구분", "값"], [{"구분": "부천시"}, {"구분": "동구"}, {"구분": "합계"}])], "가", PLACES)[0], "시군구")
+        self.assertEqual(K.look([(["시군구코드", "2019년", "2022년"], [{"시군구코드": "41190"}, {"시군구코드": ""}])], "가", PLACES), ("시군구", "2019~2022", 1))
+        self.assertEqual(K.look([(["제목"], [{"제목": "x"}])], "가", PLACES), (K.NO_PLACE, K.ONE_TIME, 0))
+        self.assertEqual(K.look([(["학교코드", "연도"], None)], "가", PLACES), ("학교", "", ""))   # Release 표는 모름으로 둔다
+        self.assertEqual(K.look([(["학교명"], None)], "대학 현황", PLACES)[0], "대학")
+
+    def test_locate(self):
+        for a, want in [("경기도 부천시 원미구 길 1", ("경기도", "부천시 원미구")), ("경기 부천시 길 1", ("경기도", "부천시")), ("세종특별자치시 한누리대로 1", ("세종특별자치시", "세종특별자치시")),
+                        ("경상북도 군위군 군위읍", ("대구광역시", "군위군")), ("광주광역시 동구 길", ("전남광주통합특별시", "동구")), ("인천광역시 서구 길", None), ("", None)]:
+            self.assertEqual(K.locate(a, CODES), want, a)
+
+    def test_year_of(self):
+        self.assertEqual([K.year_of(v) for v in ("1999", "1998-03-01", "43160", "45226.7", "", "미정")], ["1999", "1998", "2018", "2023", "", ""])
+
+
+class Schools(unittest.TestCase):
+    def test_codes_and_offices(self):
+        rows = K.school_region([std("B1", "가 초등학교", "경기도 부천시 원미구 길 1"), std("B2", "나초등학교", "인천광역시 서해구 길", office="인천광역시서부교육지원청"),
+                                std("B3", "다초등학교", "인천광역시 검단구 길", office="인천광역시서부교육지원청"), std("B4", "라초등학교", "경기도 부천시 길")], CODES)
+        K.add_disclosure_code(rows, [meal("S1", "가초등학교", "경기도 부천시"), meal("S2", "나초등학교", "인천광역시 서구"), meal("S9", "가초등학교", "경기도 부천시", "3"),
+                                     meal("S4", "라초등학교", "경기도 부천시"), meal("S5", "라초등학교", "경기도 부천시")], CODES)
+        got = {r["학교ID"]: r for r in rows}
+        self.assertEqual([got["B1"]["시군구코드"], got["B1"]["시 단위 코드"], got["B1"]["학교알리미 코드"]], ["41192", "41190", "S1"])
+        self.assertEqual(got["B2"]["학교알리미 코드"], "S2")   # 구가 나뉘어도 시도 안에서 하나뿐이면 잇는다
+        self.assertEqual([got["B3"]["학교알리미 코드"], got["B4"]["학교알리미 코드"]], ["", ""])   # 없거나 둘이면 비운다
+        note = {r["교육지원청"]: r["맞음"] for r in K.office_region(rows)}
+        self.assertEqual(note, {"경기도부천교육지원청": "하나씩 맞음", "인천광역시서부교육지원청": "시군구 여럿을 맡음"})
+
+    def test_closed_merge(self):
+        K.BLOTTED.clear()
+        a = K.closed_source([{"학교명": "하양초 화성분교", "폐교일자": "1999", "지역": "경기", "주소": "부천시 가동 1"}, {"학교명": "신림초 [이름 지움]교장", "폐교일자": "1996", "지역": "경기", "주소": "부천시"},
+                             {"학교명": "가대학교", "폐교일자": "2000", "지역": "경기", "주소": "부천시"}], "한국교육학술정보원", "가", CODES)
+        b = K.closed_source([{"학교명": "하양초등학교화성분교장", "폐지일자": "36586", "통합학교명": "하양초등학교"}], "경기도교육청", "나", CODES)
+        out = K.school_closed(a + b, CODES)
+        self.assertEqual(len(out), 1)
+        self.assertEqual([out[0][k] for k in ("학교급", "시군구", "시 단위 코드", "출처마다 다른 해", "합쳐진 학교", "출처")], ["초등학교", "부천시", "41190", "1999·2000", "하양초등학교", "가 · 나"])
+        self.assertEqual(dict(K.BLOTTED), {"가": 1})
+
+    def test_no_name_or_year_column(self):
+        self.assertEqual(K.closed_source([{"칸1": "가"}], "", "가", CODES), [])
+        self.assertEqual(K.closed_source([], "", "가", CODES), [])
+
+
+class Build(unittest.TestCase):
+    def test_all(self):
+        with tempfile.TemporaryDirectory() as t:
+            root, g = os.path.join(t, "edu-data"), os.path.join(t, "gov-lib-data")
+            put(root, "catalog/edu_catalog.csv", [{"pk": str(i), "유형": u, "갈래": "학교 기본", "자료": "가", "신청 구분": "포털 활용신청", "이미 있음": h} for i, u, h in
+                                                  [(1, "FILE", ""), (2, "FILE", ""), (3, "FILE", "예"), (4, "API", ""), (5, "FILE", "")]])
+            put(root, "data/portal/_state.csv", [{"pk": "1", "상태": "성공", "수집일": "2026-12-23", "비고": ""}, {"pk": "2", "상태": "주소만", "수집일": "2026-12-23", "비고": "변경금지"}])
+            m = {"자료": "가_학교 현황", "제공기관": "경기도교육청", "번호": "1", "갈래": "학교 기본", "원천": "https://www.data.go.kr/data/1/fileData.do", "수집일": "2026-12-23", "기준일": "2026-01-01",
+                 "이용조건": "이용허락범위 제한 없음", "상태": "성공", "건수": 1, "표": [{"칸": ["학교명"], "파일": "1.csv.gz"}]}
+            put(root, "data/portal/1/meta.json", obj=m)
+            put(root, "data/portal/1/1.csv.gz", [{"학교명": "가"}])
+            put(g, "data/codes/sigungu.csv", [{"시도": a, "시군구": b, "시군구코드": c} for (a, b), c in CODES.items()])
+            base = {"자료": "나_학교 도서관", "원천": "https://www.data.go.kr/data/3/fileData.do", "수집일": "", "기준일": "", "이용조건": "제한 없음", "상태": "성공", "건수": 5, "공간 단위": "미확인", "연도 범위": "",
+                    "코드 붙은 줄": 0, "비공개로 옮김": ""}
+            put(g, "catalog/all_index.json", obj={"자료": [{**base, "저장소": "culture-files", "폴더": "data/3"}, {**base, "저장소": "culture-research", "폴더": "x"}]})
+            put(t, "culture-files/data/3/latest.csv.gz", [{"시군구": "부천시"}])
+            put(t, "culture-standard/data/school-location/latest.csv.gz", [std("B1", "가초등학교", "경기도 부천시 길 1")])
+            put(t, "culture-standard/data/closed-school/latest.csv.gz", [{"CLS_CO_NM": "나초등학교", "CLS_CO_YR": "2001", "RDNMADR": "경기도 부천시 길", "SCHL_RK_SE_NM": "초등학교"}])
+            meta = K.build(root, t, today="2026-12-24", log=lambda *a: None)
+            self.assertEqual(meta["색인"]["저장소별"], {"edu-data": 1, "culture-files": 1})   # 비공개 저장소는 싣지 않는다
+            self.assertEqual({r["번호"]: r["받음 여부"] for r in K.read(os.path.join(root, "catalog/compare.csv"))}, {"1": "받음", "2": "안 받음", "3": "문화 쪽에 있음", "4": "아직", "5": "아직"})
+            self.assertEqual([meta["학교표"]["학교"], meta["폐교표"]["학교"]], [1, 1])
+            put(root, "data/portal/1/meta.json", obj={**m, "건수": 0})
+            self.assertEqual(K.build(root, t, log=lambda *a: None)["건수가 20% 넘게 줄거나 사라진 자료"], [{"이름": "가_학교 현황", "폴더": "data/portal/1", "앞": 1, "뒤": 0}])
+
+
+class Published(unittest.TestCase):
+    """올린 표에 개인정보나 비공개 저장소가 섞이지 않았는지."""
+    def test_files(self):
+        for name in ("index.csv", "compare.csv", "office_region.csv", "school_region.csv.gz", "school_closed.csv.gz"):
+            with open(os.path.join(ROOT, "catalog", name), "rb") as f:
+                b = f.read()
+            text = (gzip.decompress(b) if name.endswith(".gz") else b).decode("utf-8-sig")
+            head = next(csv.reader(io.StringIO(text)))
+            self.assertFalse([c for c in head if re.search(r"전화|좌표|위도|경도|교장|담당", c)], name)
+            self.assertNotRegex(text, r"\b0\d{1,2}-\d{3,4}-\d{4}\b")
+            self.assertNotRegex(text, r"culture-research|gov-ax-lab|edu-lab")
+        index = K.read(os.path.join(ROOT, "catalog", "index.csv"))
+        self.assertEqual(list(index[0]), K.COLS)
+        self.assertFalse([r["이름"] for r in index if "변경금지" in r["이용조건"] and r["공개 가능 여부"].startswith("예")])
+        ids = [r["학교ID"] for r in K.read(os.path.join(ROOT, "catalog", "school_region.csv.gz"))]
+        self.assertEqual(len(ids), len(set(ids)))
+
+
+if __name__ == "__main__":
+    unittest.main()
