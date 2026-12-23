@@ -1,9 +1,9 @@
 ﻿id,제목,갱신일,이용조건,주소,상태,줄,크기,자리,뺀 칸,가린 칸,비고,수집일
-ECD_1.0,Early Childhood Development,1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,12600,458573,본문,,0,,2026-12-23
-EDUCATION_1.0,EDU - Access and Completion (HH Survey Data),1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,15293,308939,본문,,0,,2026-12-23
-EDUCATION_FLS_1.0,EDU - Learning and Skills,1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,33993,227575,본문,,0,,2026-12-23
+ECD_1.0,Early Childhood Development,1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,12600,458573,https://github.com/altarry-prog/edu-data/releases/download/world-unicef/ECD_1.0.csv.gz,,0,,2026-12-23
+EDUCATION_1.0,EDU - Access and Completion (HH Survey Data),1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,15293,308939,https://github.com/altarry-prog/edu-data/releases/download/world-unicef/EDUCATION_1.0.csv.gz,,0,,2026-12-23
+EDUCATION_FLS_1.0,EDU - Learning and Skills,1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,33993,227575,https://github.com/altarry-prog/edu-data/releases/download/world-unicef/EDUCATION_FLS_1.0.csv.gz,,0,,2026-12-23
 EDUCATION_FLS_NUMERACY_1.0,Foundational learning skills: unpacking numeracy,1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,2126,35291,본문,,0,,2026-12-23
-EDUCATION_FLS_SUBNATIONAL_1.0,Foundational learning skills: subnational,1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,9621,365218,본문,,0,,2026-12-23
-EDUCATION_LG_1.0,Education - Learning Gradient (MICS FLS),1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,26848,469209,본문,,0,,2026-12-23
+EDUCATION_FLS_SUBNATIONAL_1.0,Foundational learning skills: subnational,1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,9621,365218,https://github.com/altarry-prog/edu-data/releases/download/world-unicef/EDUCATION_FLS_SUBNATIONAL_1.0.csv.gz,,0,,2026-12-23
+EDUCATION_LG_1.0,Education - Learning Gradient (MICS FLS),1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,26848,469209,https://github.com/altarry-prog/edu-data/releases/download/world-unicef/EDUCATION_LG_1.0.csv.gz,,0,,2026-12-23
 EDUCATION_UIS_SDG_1.0,EDU - SDG Indicators (UIS Database),1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,222110,3997883,https://github.com/altarry-prog/edu-data/releases/download/world-unicef/EDUCATION_UIS_SDG_1.0.csv.gz,,0,,2026-12-23
 WASH_SCHOOLS_1.0,WASH Schools,1.0,"UNICEF, CC BY 3.0 IGO",https://data.unicef.org/topic/education/,성공,199323,2203752,https://github.com/altarry-prog/edu-data/releases/download/world-unicef/WASH_SCHOOLS_1.0.csv.gz,,0,,2026-12-23
