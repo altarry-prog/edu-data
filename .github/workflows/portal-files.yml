@@ -26,7 +26,7 @@ jobs:
           D=$(python3 -c "import json;print(json.load(open('catalog/edu_catalog.meta.json'))['수집일'])" 2>/dev/null || echo 2000-01-01)
           [ "$D" \> "$(date -d '25 days ago' +%F)" ] || python3 collectors/catalog.py || [ -s catalog/edu_catalog.csv ]
       - name: 받기
-        env: { MAX: "${{ github.event.inputs.max || '0' }}" }
+        env: { MAX: "${{ github.event.inputs.max || '0' }}", GH_TOKEN: "${{ github.token }}" }   # 큰 파일은 Release 로 올린다
         run: python3 -u collectors/portal_files.py --minutes 100 --max "$MAX"
       - name: 공개하면 안 되는 칸 다시 보기
         run: python3 -m unittest tests.test_all.PublicData

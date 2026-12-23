@@ -56,6 +56,14 @@ class Clean(unittest.TestCase):
         self.assertEqual(out[0]["비고"], "문의 [전화 지움] [메일 지움]")
         self.assertEqual(len(gone), 4)
 
+    def test_posts_and_people_rows(self):
+        rows = [{"제목": "가", "게시물내용": "장학사 홍길동", "책임자": "홍길동", "설명": "긴 글" * 200, "문의": "(037-770-5641) 031-324-479612월"}]
+        out, gone, _, why = clean.clean(rows, "1", "보도자료")
+        self.assertEqual((set(out[0]), why), ({"제목", "문의"}, ""))
+        self.assertNotRegex(out[0]["문의"], r"\d{3}-\d{3}")
+        self.assertTrue(clean.clean([{"가": "나"}], "1", "하남시 묻고답하기 정보")[3])
+        self.assertFalse(clean.clean([{"가": "나"}], "1", "이용자별 도서대출정보_합성데이터")[3])
+
     def test_mask_low_and_partner(self):
         out, n = clean.mask_small([{"학교명": "가초", "남학생수": "40", "여학생수": "5", "학생수": "45", "학급수": "3"}])
         self.assertEqual(out[0], {"학교명": "가초", "남학생수": "가림", "여학생수": "<10", "학생수": "45", "학급수": "3"})

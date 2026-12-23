@@ -7,9 +7,6 @@ on:
     inputs:
       only: { description: "원천 이름(쉼표로, 비우면 모두)", required: false, default: "" }
       max: { description: "원천마다 받을 표 수(0 이면 시간만큼)", required: false, default: "0" }
-  push:   # (시험용) 병합 전에 뺀다
-    branches: ["claude/project-thread-7glyqn"]
-    paths: ["catalog/trial-world.txt"]
 permissions:
   contents: write   # data/world 커밋
   actions: write    # 자기 자신을 이어서 부르기
@@ -21,7 +18,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ONLY: ${{ github.event.inputs.only }}
-      MAX: ${{ github.event.inputs.max || (github.event_name == 'push' && '3') || '0' }}
+      MAX: ${{ github.event.inputs.max || '0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -12,10 +12,13 @@ import personal  # noqa: E402
 
 CONTACT = r"tel|tlphn|tlno|phone|fax|전화|팩스|연락처|contact|e-?mail|이메일|메일주소"
 COORD = r"위도|경도|좌표|^lat|^lon|^lng|latitude|longitude|mapx|mapy|crdnt|wgs84|^x$|^y$|_x$|_y$|_lat$|_lon$"
-PERSON = r"대표자|설립자(명|성명)|담당자|관리자명|성명|작성자|등록자|신청자|원장명|교장명|학교장|관장명|강사|교수명|학생명|학번|수험번호|저자명|rprsv|charger|owner"
-DROP = re.compile(f"{CONTACT}|{COORD}|{PERSON}", re.I)
+PERSON = r"대표자|설립자(명|성명)|담당자|관리자명|성명|작성자|등록자|신청자|원장명|교장명|학교장|관장명|강사|교수명|학생명|학번|수험번호|저자명|rprsv|charger|owner|책임자|게시자|질문자|답변자|신청인$|신청자"
+POST = r"게시(?:물|글)?\s*내용|본문|댓글|답변"   # 게시글 본문에는 담당자 이름과 전화가 섞여 있다
+DROP = re.compile(f"{CONTACT}|{COORD}|{PERSON}|{POST}", re.I)
+PEOPLE = re.compile(r"묻고\s*답하기|질의\s*응답|민원|댓글|이용자별|회원\s*정보|신청자|신청\s*정보|참여자\s*(?:명단|정보)|상담\s*(?:신청|내역|글)")
+LONG = 300   # 글자 수 평균이 이보다 길면 게시글 본문으로 보고 뺀다
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-PHONE = re.compile(r"(?<![0-9])(?:0(?:2|[3-6][1-5]|1[016789]|70|50[0-9]?)[-.)\s]{0,2}[0-9]{3,4}[-.\s][0-9]{4}|1[568][0-9]{2}-[0-9]{4}|010[2-9][0-9]{7})(?![0-9])")
+PHONE = re.compile(r"(?<![0-9])(?:0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}|0(?:2|[3-6][1-5]|1[016789]|70|50[0-9]?)[-.)\s]{0,2}[0-9]{3,4}[-.\s][0-9]{4}(?![0-9])|1[568][0-9]{2}-[0-9]{4}(?![0-9])|010[2-9][0-9]{7}(?![0-9]))")
 COORD_PAIR = re.compile(r"\s*(?:12[4-9]|13[0-2]|3[3-9])\.\d{4,}\s*,\s*(?:12[4-9]|13[0-2]|3[3-9])\.\d{4,}\s*")
 
 LOW, HID = "<10", "가림"
@@ -96,10 +99,17 @@ def mask_small(rows, name=""):
     return rows, n
 
 
+def wordy(rows, c):
+    v = [len(str(r.get(c))) for r in rows[:500] if r.get(c)]
+    return bool(v) and sum(v) / len(v) > LONG
+
+
 def clean(rows, pk, name=""):
     """원천 줄 → (올릴 줄, 뺀 칸, 가린 칸 수, 통째로 안 올리는 까닭)."""
     cols = list(dict.fromkeys(k for r in rows for k in r))
-    keep = [c for c in cols if not DROP.search(str(c))]
+    if PEOPLE.search(name) and "합성데이터" not in name:
+        return [], cols, 0, "사람마다 한 줄인 자료로 보임"
+    keep = [c for c in cols if not DROP.search(str(c)) and not wordy(rows, c)]
     out = [{k: scrub(r.get(k, "")) for k in keep} for r in rows]
     out, gone, why = personal.apply("portal_files", pk, out)
     if why:

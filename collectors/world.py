@@ -51,6 +51,7 @@ class Skip(Exception):
 
 
 def get(url, timeout=120, tries=3, wait=5, accept="*/*", opener=urllib.request.urlopen):
+    url = urllib.parse.quote(url, safe="%/:=&?~#+!$,;'@()*[]")   # 한글, 한자 주소
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (edu-data collector)", "Accept": accept, "Accept-Language": "en"})
@@ -371,7 +372,7 @@ def urban(http):
 XML = "?detail=allstubs&references=none"
 OECD = sdmx(["https://sdmx.oecd.org/public/rest/"], ["dataflow/all/all/latest" + XML], lambda a, i, n: a.startswith("OECD.EDU") or bool(EDU.search(n)),
             "format=csvfilewithlabels", "https://data-explorer.oecd.org/?tm={id}", "OECD.EDU")
-ABS = sdmx(["https://data.api.abs.gov.au/rest/", "https://api.data.abs.gov.au/"], ["dataflow/ABS", "dataflow/ABS/all/latest"], lambda a, i, n: bool(EDU.search(n)),
+ABS = sdmx(["https://data.api.abs.gov.au/rest/"], ["dataflow/ABS", "dataflow/all", "dataflow/ABS/all/latest"], lambda a, i, n: bool(EDU.search(n)),
            "format=csvfilewithlabels", "https://dataexplorer.abs.gov.au/?tm={id}")
 UNICEF = sdmx(["https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/"], ["dataflow/all/all/latest" + XML],
               lambda a, i, n: bool(EDU.search(n + " " + i) or re.search(r"\bECD\b|learning", n, re.I)), "format=csv", "https://data.unicef.org/topic/education/")
@@ -496,8 +497,8 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             continue
         if clock() - t0 > minutes * 60:
             note = "시간 다 씀"
-        elif bad >= 12:
-            note = "연달아 12건 실패, 원천이 막힌 것으로 보고 멈춤"
+        elif bad >= (40 if org else 12):   # 자료마다 서버가 다른 모음은 더 해 본다
+            note = f"연달아 {bad}건 실패, 원천이 막힌 것으로 보고 멈춤"
         if note:
             r["상태"] = r["상태"] or "대기"
             continue
