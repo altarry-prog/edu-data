@@ -1,0 +1,104 @@
+﻿id,제목,갱신일,이용조건,주소,상태,줄,크기,자리,뺀 칸,가린 칸,비고,수집일
+BOERN61,Staff in school based leisure time facility,2026-11-30T08:00:00,CC BY 4.0,https://www.statbank.dk/BOERN61,성공,12969,62041,본문,,0,,2026-12-23
+BOERN10,Full-time equivalent children transferred to kindergarten before reaching the ag,2026-09-28T08:00:00,CC BY 4.0,https://www.statbank.dk/BOERN10,성공,281,1776,본문,,0,,2026-12-23
+LABY10,"Share of youth (16-24 years) not in employment, education or training (NEET)",2026-05-05T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY10,성공,17680,90567,본문,,0,,2026-12-23
+INDKF107,Level of education of the family,2026-11-13T08:00:00,CC BY 4.0,https://www.statbank.dk/INDKF107,목록만,,,,,,칸이 많음(30152304),2026-12-23
+UOE1,Expenditure on education,2026-11-26T08:00:00,CC BY 4.0,https://www.statbank.dk/UOE1,성공,960,6193,본문,,0,,2026-12-23
+UOE2,Expenditure on education,2026-11-26T08:00:00,CC BY 4.0,https://www.statbank.dk/UOE2,성공,880,5511,본문,,0,,2026-12-23
+HFUDD11,Educational attainment (15-69 years),2026-04-01T08:00:00,CC BY 4.0,https://www.statbank.dk/HFUDD11,목록만,,,,,,칸이 많음(25310880),2026-12-23
+HFUDD16,Educational attainment (15-69 years),2026-04-01T08:00:00,CC BY 4.0,https://www.statbank.dk/HFUDD16,목록만,,,,,,칸이 많음(107442720),2026-12-23
+HFUDD21,Educational attainment (15-29 years),2026-04-01T08:00:00,CC BY 4.0,https://www.statbank.dk/HFUDD21,목록만,,,,,,칸이 많음(379209600),2026-12-23
+LABY19,Educational attainment (15-69 years) (number),2026-04-01T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY19,성공,1512925,9094661,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/LABY19.csv.gz,,0,,2026-12-23
+LABY19A,Educational attainment (15-69 years) (share in per cent)),2026-04-01T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY19A,성공,1188,6317,본문,,0,,2026-12-23
+LIGEUB1,Educational attainment (15-69 years),2026-04-01T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEUB1,성공,4967253,26830200,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/LIGEUB1.csv.gz,,0,,2026-12-23
+LIGEUI1,Gender equality indicator of educational attainment (15-69 years),2026-04-01T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEUI1,성공,4730925,30428585,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/LIGEUI1.csv.gz,,0,,2026-12-23
+LIGEUI0,Gender equality indicator on educational attainment,2026-04-01T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEUI0,성공,15797,80273,본문,,0,,2026-12-23
+STATUSU1,"18-25 year-olds, upper secondary school or vocational education",2026-06-29T08:00:00,CC BY 4.0,https://www.statbank.dk/STATUSU1,성공,42095,255753,본문,,0,,2026-12-23
+LABY36A,20 year-olds upper secondary school (share in per cent)),2026-06-29T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY36A,성공,540,2932,본문,,0,,2026-12-23
+LABY36,18-25 year-olds upper secondary school,2026-06-29T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY36,성공,21057,131461,본문,,0,,2026-12-23
+STATUSV1,"25-45 year-olds, higher education",2026-06-29T08:00:00,CC BY 4.0,https://www.statbank.dk/STATUSV1,성공,118107,665432,본문,,0,,2026-12-23
+STATUSV3,"25-45 year-olds, higher education",2026-06-29T08:00:00,CC BY 4.0,https://www.statbank.dk/STATUSV3,성공,19797,113844,본문,,0,,2026-12-23
+UDDAKT10,Educational activity,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT10,목록만,,,,,,칸이 많음(65846088),2026-12-23
+UDDALL10,Educational activity,2026-06-19T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDALL10,목록만,,,,,,칸이 많음(83055861),2026-12-23
+UDDAKT11,Educational activity,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT11,목록만,,,,,,칸이 많음(65846088),2026-12-23
+UDDAKT12,Educational activity,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT12,목록만,,,,,,칸이 많음(15384600),2026-12-23
+LIGEUB6,Educational activity on STEM-educations,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEUB6,성공,1134,7845,본문,,0,,2026-12-23
+LIGEUI6,Gender equality indicator of educational activity on STEM-educations,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEUI6,성공,378,2253,본문,,0,,2026-12-23
+LIGEUI3,Gender equality indicator of educational activity,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEUI3,성공,1235805,7813033,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/LIGEUI3.csv.gz,,0,,2026-12-23
+UDDAKT20,Educational activity in basic school,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT20,목록만,,,,,,칸이 많음(825098400),2026-12-23
+SPECIAL1,"Enrolled, basic school",2026-06-23T08:00:00,CC BY 4.0,https://www.statbank.dk/SPECIAL1,성공,53405,290742,본문,,0,,2026-12-23
+SPECIAL2,"Enrolled, basic school",2026-06-23T08:00:00,CC BY 4.0,https://www.statbank.dk/SPECIAL2,성공,7541,42320,본문,,0,,2026-12-23
+SPECIAL3,"Enrolled, basic school (continuation schools)",2026-06-23T08:00:00,CC BY 4.0,https://www.statbank.dk/SPECIAL3,성공,42,388,본문,,0,,2026-12-23
+KVOTIEN,Class quotients in primary schools,2026-03-18T08:00:00,CC BY 4.0,https://www.statbank.dk/KVOTIEN,성공,63907,279618,본문,,0,,2026-12-23
+LABY23,Educational activity in basic school (number),2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY23,성공,304817,1791626,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/LABY23.csv.gz,,0,,2026-12-23
+LABY23A,Educational activity in basic school per October 1st (share in per cent),2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY23A,성공,665,3490,본문,,0,,2026-12-23
+LABY47,The share of children in primary school who live less than 2 km from school,2024-03-01T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY47,성공,70,461,본문,,0,,2026-12-23
+LIGEUI4,Gender equality indicator on people with special needs education in basic school,2026-06-23T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEUI4,성공,2588,14708,본문,,0,,2026-12-23
+UDDAKT30,Educational activity in upper secondary school,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT30,성공,250721,1303229,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/UDDAKT30.csv.gz,,0,,2026-12-23
+UDDAKT34,Educational activity at upper secondary vocational educations,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT34,목록만,,,,,,칸이 많음(94462200),2026-12-23
+EUD34,Educational activity at upper secondary vocational educations,2026-06-19T08:00:00,CC BY 4.0,https://www.statbank.dk/EUD34,목록만,,,,,,칸이 많음(30164400),2026-12-23
+UDDAKT35,Educational activity at upper secondary vocational educations,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT35,목록만,,,,,,칸이 많음(200732175),2026-12-23
+LABY48,The average distance to upper secondary education.,2024-03-01T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY48,성공,210,1315,본문,,0,,2026-12-23
+UDDAKT40,Educational activity at short cycle higher educations,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT40,성공,730969,3532569,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/UDDAKT40.csv.gz,,0,,2026-12-23
+UDDAKT50,Educational activity at medium cycle higher educations,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT50,성공,1151564,5604938,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/UDDAKT50.csv.gz,,0,,2026-12-23
+UDDAKT60,Educational activity at bachelor educations,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT60,목록만,,,,,,칸이 많음(10418625),2026-12-23
+UDDAKT70,Educational activity at long cycle higher educations,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/UDDAKT70,목록만,,,,,,칸이 많음(11013975),2026-12-23
+LABY52,The average distance to higher education,2024-03-19T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY52,성공,350,2141,본문,,0,,2026-12-23
+PHD1,"Entrants, doctorate students",2026-08-14T08:00:00,CC BY 4.0,https://www.statbank.dk/PHD1,성공,630,3368,본문,,0,,2026-12-23
+PHD2,"Graduate, doctorate students",2026-08-14T08:00:00,CC BY 4.0,https://www.statbank.dk/PHD2,성공,630,3367,본문,,0,,2026-12-23
+PHD3,Stock of doctorate students,2026-08-14T08:00:00,CC BY 4.0,https://www.statbank.dk/PHD3,성공,630,3633,본문,,0,,2026-12-23
+UDVSTD02,Exchange students,2026-04-17T08:00:00,CC BY 4.0,https://www.statbank.dk/UDVSTD02,성공,115971,601937,본문,,0,,2026-12-23
+INST10,Basic schools,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST10,목록만,,,,,,칸이 많음(39020940),2026-12-23
+INST11,General upper secondary school,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST11,성공,482230,2582870,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/INST11.csv.gz,,0,,2026-12-23
+INST12,Vocational upper secondary school,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST12,성공,138646,749976,본문,,0,,2026-12-23
+INST15,Vocational institutions,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST15,목록만,,,,,,칸이 많음(166995675),2026-12-23
+INST17,Medium-cycle higher educational institutions,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST17,목록만,,,,,,칸이 많음(8292375),2026-12-23
+INST18,Maritime education institutions,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST18,성공,136098,662726,본문,,0,,2026-12-23
+INST19,Police and defense education institutions,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST19,성공,98372,469777,본문,,0,,2026-12-23
+INST20,Universities,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST20,목록만,,,,,,칸이 많음(21347550),2026-12-23
+INST25,Cultural educational institutions,2026-01-29T08:00:00,CC BY 4.0,https://www.statbank.dk/INST25,목록만,,,,,,칸이 많음(10001880),2026-12-23
+FORLOB10,From primary and lower secondary school to further education,2026-06-02T08:00:00,CC BY 4.0,https://www.statbank.dk/FORLOB10,목록만,,,,,,칸이 많음(21859200),2026-12-23
+FORLOB15,From upper secondary education to further education,2026-06-02T08:00:00,CC BY 4.0,https://www.statbank.dk/FORLOB15,목록만,,,,,,칸이 많음(22809600),2026-12-23
+OVGARB10,From education to further education or employment,2026-07-06T08:00:00,CC BY 4.0,https://www.statbank.dk/OVGARB10,목록만,,,,,,칸이 많음(34499520),2026-12-23
+GENMF10,Completion of education groups,2026-03-09T08:00:00,CC BY 4.0,https://www.statbank.dk/GENMF10,성공,1456468,7858401,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/GENMF10.csv.gz,,0,,2026-12-23
+LIGEUB5,Completion of education groups,2026-03-09T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEUB5,성공,381736,1971254,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/LIGEUB5.csv.gz,,0,,2026-12-23
+VEUHEL10,Persons who have completed a full program in adult education,2026-02-26T08:00:00,CC BY 4.0,https://www.statbank.dk/VEUHEL10,성공,30403,151000,본문,,0,,2026-12-23
+VEUHEL20,Persons who have completed a full program in adult education,2026-02-26T08:00:00,CC BY 4.0,https://www.statbank.dk/VEUHEL20,성공,7063,41036,본문,,0,,2026-12-23
+AES1A,Participation in adult education (AES),2026-02-25T08:00:00,CC BY 4.0,https://www.statbank.dk/AES1A,성공,41271,282324,본문,,0,,2026-12-23
+AES2A,Adult education (AES),2026-02-25T08:00:00,CC BY 4.0,https://www.statbank.dk/AES2A,성공,21698,149792,본문,,0,,2026-12-23
+CVTS1,Supplementary education in enterprises (CVTS),2022-06-28T08:00:00,CC BY 4.0,https://www.statbank.dk/CVTS1,성공,160,1014,본문,,0,,2026-12-23
+VEUHOJ21,Participation in supplementary courses in short courses at folk high schools,2026-02-27T08:00:00,CC BY 4.0,https://www.statbank.dk/VEUHOJ21,성공,53794,256245,본문,,0,,2026-12-23
+FOHOJ01,Participation at folk high schools,2026-04-24T08:00:00,CC BY 4.0,https://www.statbank.dk/FOHOJ01,성공,16680,84072,본문,,0,,2026-12-23
+FOHOJ02A,Participation at folk high schools medium and long courses,2026-04-24T08:00:00,CC BY 4.0,https://www.statbank.dk/FOHOJ02A,성공,8362,47468,본문,,0,,2026-12-23
+FOHOJ02B,Participation at folk high schools medium and long courses,2026-04-24T08:00:00,CC BY 4.0,https://www.statbank.dk/FOHOJ02B,성공,7418,41979,본문,,0,,2026-12-23
+FOHOJ03A,Participation at folk high schools short courses,2026-04-24T08:00:00,CC BY 4.0,https://www.statbank.dk/FOHOJ03A,성공,7592,42948,본문,,0,,2026-12-23
+FOHOJ03B,Participation at folk high schools short courses,2026-04-24T08:00:00,CC BY 4.0,https://www.statbank.dk/FOHOJ03B,성공,7444,41515,본문,,0,,2026-12-23
+FOHOJ04,Participation at folk high schools,2026-04-24T08:00:00,CC BY 4.0,https://www.statbank.dk/FOHOJ04,성공,19910,104469,본문,,0,,2026-12-23
+FOUOFF06,Universities' full-time equivalents in research and development (R&D),2026-12-14T08:00:00,CC BY 4.0,https://www.statbank.dk/FOUOFF06,성공,1064,5900,본문,,0,,2026-12-23
+FOND15,Grants for educational purposes,2026-11-16T08:00:00,CC BY 4.0,https://www.statbank.dk/FOND15,성공,168,1141,본문,,0,,2026-12-23
+FSBIB1,Public basic school libraries key figures,2026-09-01T08:00:00,CC BY 4.0,https://www.statbank.dk/FSBIB1,성공,6334,40814,본문,,0,,2026-12-23
+BOG04,School books and children's books,2025-09-26T08:00:00,CC BY 4.0,https://www.statbank.dk/BOG04,성공,22864,114604,본문,,0,,2026-12-23
+SKOLM01,Music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM01,성공,5376,26965,본문,,0,,2026-12-23
+SKOLM02A,Students activities at music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM02A,성공,55222,246082,본문,,0,,2026-12-23
+SKOLM02B,Students at music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM02B,성공,9405,52716,본문,,0,,2026-12-23
+LABY41,"Students activities at music schools per 1,000 capita",2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/LABY41,성공,312,1687,본문,,0,,2026-12-23
+SKOLM03,MGK students at music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM03,성공,212,1272,본문,,0,,2026-12-23
+SKOLM04A,Employees full time work at the music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM04A,성공,3580,19279,본문,,0,,2026-12-23
+SKOLM04B,Employees at the music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM04B,성공,240,1484,본문,,0,,2026-12-23
+SKOLM04C,Employees at the music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM04C,성공,216,1333,본문,,0,,2026-12-23
+SKOLM05,Music Schools economy,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM05,성공,6305,51115,본문,,0,,2026-12-23
+SKOLM12,Music schools other collaborations,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM12,성공,2367,14336,본문,,0,,2026-12-23
+SKOLM09,Music school collaborations with childcare services,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM09,성공,4086,25575,본문,,0,,2026-12-23
+SKOLM10,Music school collaborations with primary schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM10,성공,25683,114957,본문,,0,,2026-12-23
+SKOLM11,Music school collaborations with upper secondary schools and youth schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM11,성공,609,3506,본문,,0,,2026-12-23
+SKOLM08,Short projects at music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM08,성공,2644,14028,본문,,0,,2026-12-23
+SKOLM06,Talent students at music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM06,성공,561,3182,본문,,0,,2026-12-23
+SKOLM07,Events at music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/SKOLM07,성공,1810,11300,본문,,0,,2026-12-23
+LIGEKI3A,Gender equality indicator of pupils in music schools,2026-06-11T08:00:00,CC BY 4.0,https://www.statbank.dk/LIGEKI3A,성공,8583,56549,본문,,0,,2026-12-23
+IDRUDD01,Students on full-time sportseducations,2026-06-02T08:00:00,CC BY 4.0,https://www.statbank.dk/IDRUDD01,성공,450,2818,본문,,0,,2026-12-23
+KUBESK11,Unemployment rates  for gdaduation from cultural educations,2026-08-28T08:00:00,CC BY 4.0,https://www.statbank.dk/KUBESK11,성공,40320,167334,본문,,0,,2026-12-23
+KULTUDD,Students at the Ministry of Culture institutions,2026-03-27T08:00:00,CC BY 4.0,https://www.statbank.dk/KULTUDD,성공,5298,28399,본문,,0,,2026-12-23
+KULTUDD1,Students dropped-out within 5 years from the Ministry of Culture institutions,2026-03-27T08:00:00,CC BY 4.0,https://www.statbank.dk/KULTUDD1,성공,108,705,본문,,0,,2026-12-23
+KULTUDD2,Average study time (months) for completed education,2026-03-27T08:00:00,CC BY 4.0,https://www.statbank.dk/KULTUDD2,성공,840,4400,본문,,0,,2026-12-23
+BEVIL04B,Public funding for cultural purposes related to tertiary education,2025-08-14T08:00:00,CC BY 4.0,https://www.statbank.dk/BEVIL04B,성공,290304,1356481,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/BEVIL04B.csv.gz,,0,,2026-12-23
+KUBS10B,Payments by the Ministry of Culture targeted education,2026-12-18T08:00:00,CC BY 4.0,https://www.statbank.dk/KUBS10B,성공,799680,3014656,https://github.com/altarry-prog/edu-data/releases/download/world-denmark/KUBS10B.csv.gz,,0,,2026-12-23

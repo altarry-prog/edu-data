@@ -1,0 +1,165 @@
+﻿id,제목,갱신일,이용조건,주소,상태,줄,크기,자리,뺀 칸,가린 칸,비고,수집일
+SE.ADT.1524.LT.FE.ZS,"Literacy rate, youth female (% of females ages 15-24)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ADT.1524.LT.FE.ZS,성공,3263,34096,본문,,0,,2026-12-23
+SE.ADT.1524.LT.FM.ZS,"Literacy rate, youth (ages 15-24), gender parity index (GPI)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ADT.1524.LT.FM.ZS,성공,3205,31808,본문,,0,,2026-12-23
+SE.ADT.1524.LT.MA.ZS,"Literacy rate, youth male (% of males ages 15-24)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ADT.1524.LT.MA.ZS,성공,3196,33150,본문,,0,,2026-12-23
+SE.ADT.1524.LT.ZS,"Literacy rate, youth total (% of people ages 15-24)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ADT.1524.LT.ZS,성공,3196,33223,본문,,0,,2026-12-23
+SE.ADT.LITR.FE.ZS,"Literacy rate, adult female (% of females ages 15 and above)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ADT.LITR.FE.ZS,성공,3014,33237,본문,,0,,2026-12-23
+SE.ADT.LITR.MA.ZS,"Literacy rate, adult male (% of males ages 15 and above)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ADT.LITR.MA.ZS,성공,3013,32631,본문,,0,,2026-12-23
+SE.ADT.LITR.ZS,"Literacy rate, adult total (% of people ages 15 and above)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ADT.LITR.ZS,성공,3018,32984,본문,,0,,2026-12-23
+SE.COM.DURS,"Compulsory education, duration (years)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.COM.DURS,성공,6565,20305,본문,,0,,2026-12-23
+SE.ENR.PRIM.FM.ZS,"School enrollment, primary (gross), gender parity index (GPI)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ENR.PRIM.FM.ZS,성공,9740,111458,본문,,0,,2026-12-23
+SE.ENR.PRSC.FM.ZS,"School enrollment, primary and secondary (gross), gender parity index (GPI)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ENR.PRSC.FM.ZS,성공,8084,93517,본문,,0,,2026-12-23
+SE.ENR.SECO.FM.ZS,"School enrollment, secondary (gross), gender parity index (GPI)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ENR.SECO.FM.ZS,성공,8261,96707,본문,,0,,2026-12-23
+SE.ENR.TERT.FM.ZS,"School enrollment, tertiary (gross), gender parity index (GPI)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.ENR.TERT.FM.ZS,성공,8050,94779,본문,,0,,2026-12-23
+SE.LPV.PRIM.FE,Learning poverty: Share of Female Children at the End-of-Primary age below minimum reading proficiency adjusted by Out-of-School Children (%),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.LPV.PRIM.FE,성공,303,5253,본문,,0,,2026-12-23
+SE.LPV.PRIM.MA,Learning poverty: Share of Male Children at the End-of-Primary age below minimum reading proficiency adjusted by Out-of-School Children (%),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.LPV.PRIM.MA,성공,303,5231,본문,,0,,2026-12-23
+SE.PRE.DURS,"Preprimary education, duration (years)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRE.DURS,성공,6115,18771,본문,,0,,2026-12-23
+SE.PRE.ENRL.TC.ZS,"Pupil-teacher ratio, preprimary",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRE.ENRL.TC.ZS,성공,7532,90589,본문,,0,,2026-12-23
+SE.PRE.ENRR,"School enrollment, preprimary (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRE.ENRR,성공,8312,101003,본문,,0,,2026-12-23
+SE.PRE.ENRR.FE,"School enrollment, preprimary, female (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRE.ENRR.FE,성공,7397,90953,본문,,0,,2026-12-23
+SE.PRE.ENRR.MA,"School enrollment, preprimary, male (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRE.ENRR.MA,성공,7397,90871,본문,,0,,2026-12-23
+SE.PRE.TCAQ.FE.ZS,"Trained teachers in preprimary education, female (% of female teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRE.TCAQ.FE.ZS,성공,1907,20793,본문,,0,,2026-12-23
+SE.PRE.TCAQ.MA.ZS,"Trained teachers in preprimary education, male (% of male teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRE.TCAQ.MA.ZS,성공,1714,17001,본문,,0,,2026-12-23
+SE.PRE.TCAQ.ZS,Trained teachers in preprimary education (% of total teachers),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRE.TCAQ.ZS,성공,2080,22647,본문,,0,,2026-12-23
+SE.PRM.AGES,Primary school starting age (years),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.AGES,성공,11541,29559,본문,,0,,2026-12-23
+SE.PRM.CMPT.FE.ZS,"Primary completion rate, female (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.CMPT.FE.ZS,성공,7396,87321,본문,,0,,2026-12-23
+SE.PRM.CMPT.MA.ZS,"Primary completion rate, male (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.CMPT.MA.ZS,성공,7397,86765,본문,,0,,2026-12-23
+SE.PRM.CMPT.ZS,"Primary completion rate, total (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.CMPT.ZS,성공,8074,94389,본문,,0,,2026-12-23
+SE.PRM.CUAT.FE.ZS,"Educational attainment, at least completed primary, population 25+ years, female (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.CUAT.FE.ZS,성공,2197,25951,본문,,0,,2026-12-23
+SE.PRM.CUAT.MA.ZS,"Educational attainment, at least completed primary, population 25+ years, male (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.CUAT.MA.ZS,성공,2205,25913,본문,,0,,2026-12-23
+SE.PRM.CUAT.ZS,"Educational attainment, at least completed primary, population 25+ years, total (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.CUAT.ZS,성공,2219,26029,본문,,0,,2026-12-23
+SE.PRM.DURS,"Primary education, duration (years)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.DURS,성공,14172,38154,본문,,0,,2026-12-23
+SE.PRM.ENRL,"Primary education, pupils",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.ENRL,성공,11762,88170,본문,,0,,2026-12-23
+SE.PRM.ENRL.FE.ZS,"Primary education, pupils (% female)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.ENRL.FE.ZS,성공,9292,69383,본문,,0,,2026-12-23
+SE.PRM.ENRL.TC.ZS,"Pupil-teacher ratio, primary",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.ENRL.TC.ZS,성공,9874,117956,본문,,0,,2026-12-23
+SE.PRM.ENRR,"School enrollment, primary (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.ENRR,성공,11143,99092,본문,,0,,2026-12-23
+SE.PRM.ENRR.FE,"School enrollment, primary, female (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.ENRR.FE,성공,10644,96730,본문,,0,,2026-12-23
+SE.PRM.ENRR.MA,"School enrollment, primary, male (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.ENRR.MA,성공,10639,96256,본문,,0,,2026-12-23
+SE.PRM.GINT.FE.ZS,"Gross intake ratio in first grade of primary education, female (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.GINT.FE.ZS,성공,6394,52544,본문,,0,,2026-12-23
+SE.PRM.GINT.MA.ZS,"Gross intake ratio in first grade of primary education, male (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.GINT.MA.ZS,성공,6394,52312,본문,,0,,2026-12-23
+SE.PRM.GINT.ZS,"Gross intake ratio in first grade of primary education, total (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.GINT.ZS,성공,7029,56663,본문,,0,,2026-12-23
+SE.PRM.NENR,"School enrollment, primary (% net)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.NENR,성공,6069,48402,본문,,0,,2026-12-23
+SE.PRM.NENR.FE,"School enrollment, primary, female (% net)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.NENR.FE,성공,4894,40486,본문,,0,,2026-12-23
+SE.PRM.NENR.MA,"School enrollment, primary, male (% net)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.NENR.MA,성공,4893,40287,본문,,0,,2026-12-23
+SE.PRM.NINT.FE.ZS,"Net intake rate in grade 1, female (% of official school-age population)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.NINT.FE.ZS,성공,1960,18088,본문,,0,,2026-12-23
+SE.PRM.NINT.MA.ZS,"Net intake rate in grade 1, male (% of official school-age population)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.NINT.MA.ZS,성공,1954,18021,본문,,0,,2026-12-23
+SE.PRM.NINT.ZS,Net intake rate in grade 1 (% of official school-age population),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.NINT.ZS,성공,2030,18505,본문,,0,,2026-12-23
+SE.PRM.OENR.FE.ZS,"Over-age students, primary, female (% of female enrollment)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.OENR.FE.ZS,성공,4290,33758,본문,,0,,2026-12-23
+SE.PRM.OENR.MA.ZS,"Over-age students, primary, male (% of male enrollment)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.OENR.MA.ZS,성공,4291,34048,본문,,0,,2026-12-23
+SE.PRM.OENR.ZS,"Over-age students, primary (% of enrollment)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.OENR.ZS,성공,4487,34853,본문,,0,,2026-12-23
+SE.PRM.PRIV.ZS,"School enrollment, primary, private (% of total primary)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.PRIV.ZS,성공,6243,46551,본문,,0,,2026-12-23
+SE.PRM.PRS5.FE.ZS,"Persistence to grade 5, female (% of cohort)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.PRS5.FE.ZS,성공,3319,28692,본문,,0,,2026-12-23
+SE.PRM.PRS5.MA.ZS,"Persistence to grade 5, male (% of cohort)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.PRS5.MA.ZS,성공,3318,28810,본문,,0,,2026-12-23
+SE.PRM.PRS5.ZS,"Persistence to grade 5, total (% of cohort)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.PRS5.ZS,성공,3991,33884,본문,,0,,2026-12-23
+SE.PRM.PRSL.FE.ZS,"Persistence to last grade of primary, female (% of cohort)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.PRSL.FE.ZS,성공,5869,57028,본문,,0,,2026-12-23
+SE.PRM.PRSL.MA.ZS,"Persistence to last grade of primary, male (% of cohort)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.PRSL.MA.ZS,성공,5868,57071,본문,,0,,2026-12-23
+SE.PRM.PRSL.ZS,"Persistence to last grade of primary, total (% of cohort)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.PRSL.ZS,성공,6731,64079,본문,,0,,2026-12-23
+SE.PRM.REPT.FE.ZS,"Repeaters, primary, female (% of female enrollment)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.REPT.FE.ZS,성공,6200,47551,본문,,0,,2026-12-23
+SE.PRM.REPT.MA.ZS,"Repeaters, primary, male (% of male enrollment)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.REPT.MA.ZS,성공,6200,47836,본문,,0,,2026-12-23
+SE.PRM.REPT.ZS,"Repeaters, primary, total (% of total enrollment)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.REPT.ZS,성공,6856,51946,본문,,0,,2026-12-23
+SE.PRM.TCAQ.FE.ZS,"Trained teachers in primary education, female (% of female teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.TCAQ.FE.ZS,성공,2728,29073,본문,,0,,2026-12-23
+SE.PRM.TCAQ.MA.ZS,"Trained teachers in primary education, male (% of male teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.TCAQ.MA.ZS,성공,2726,28789,본문,,0,,2026-12-23
+SE.PRM.TCAQ.ZS,Trained teachers in primary education (% of total teachers),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.TCAQ.ZS,성공,2977,31686,본문,,0,,2026-12-23
+SE.PRM.TCHR,"Primary education, teachers",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.TCHR,성공,9940,69930,본문,,0,,2026-12-23
+SE.PRM.TCHR.FE.ZS,"Primary education, teachers (% female)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.TCHR.FE.ZS,성공,8917,104486,본문,,0,,2026-12-23
+SE.PRM.TENR,"Adjusted net enrollment rate, primary (% of primary school age children)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.TENR,성공,4802,38748,본문,,0,,2026-12-23
+SE.PRM.TENR.FE,"Adjusted net enrollment rate, primary, female (% of primary school age children)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.TENR.FE,성공,3671,31131,본문,,0,,2026-12-23
+SE.PRM.TENR.MA,"Adjusted net enrollment rate, primary, male (% of primary school age children)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.TENR.MA,성공,3663,30961,본문,,0,,2026-12-23
+SE.PRM.UNER,"Children out of school, primary",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.UNER,성공,5279,36090,본문,,0,,2026-12-23
+SE.PRM.UNER.FE,"Children out of school, primary, female",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.UNER.FE,성공,4146,28364,본문,,0,,2026-12-23
+SE.PRM.UNER.FE.ZS,"Children out of school, female (% of female primary school age)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.UNER.FE.ZS,성공,4133,51642,본문,,0,,2026-12-23
+SE.PRM.UNER.MA,"Children out of school, primary, male",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.UNER.MA,성공,4144,28307,본문,,0,,2026-12-23
+SE.PRM.UNER.MA.ZS,"Children out of school, male (% of male primary school age)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.UNER.MA.ZS,성공,4131,51423,본문,,0,,2026-12-23
+SE.PRM.UNER.ZS,Children out of school (% of primary school age),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.PRM.UNER.ZS,성공,5256,64367,본문,,0,,2026-12-23
+SE.SEC.AGES,Lower secondary school starting age (years),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.AGES,성공,11413,29584,본문,,0,,2026-12-23
+SE.SEC.CMPT.LO.FE.ZS,"Lower secondary completion rate, female (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CMPT.LO.FE.ZS,성공,6342,77105,본문,,0,,2026-12-23
+SE.SEC.CMPT.LO.MA.ZS,"Lower secondary completion rate, male (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CMPT.LO.MA.ZS,성공,6343,76766,본문,,0,,2026-12-23
+SE.SEC.CMPT.LO.ZS,"Lower secondary completion rate, total (% of relevant age group)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CMPT.LO.ZS,성공,6981,83858,본문,,0,,2026-12-23
+SE.SEC.CUAT.LO.FE.ZS,"Educational attainment, at least completed lower secondary, population 25+, female (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.LO.FE.ZS,성공,2161,27357,본문,,0,,2026-12-23
+SE.SEC.CUAT.LO.MA.ZS,"Educational attainment, at least completed lower secondary, population 25+, male (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.LO.MA.ZS,성공,2198,27834,본문,,0,,2026-12-23
+SE.SEC.CUAT.LO.ZS,"Educational attainment, at least completed lower secondary, population 25+, total (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.LO.ZS,성공,2184,27265,본문,,0,,2026-12-23
+SE.SEC.CUAT.PO.FE.ZS,"Educational attainment, at least completed post-secondary, population 25+, female (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.PO.FE.ZS,성공,1429,19783,본문,,0,,2026-12-23
+SE.SEC.CUAT.PO.MA.ZS,"Educational attainment, at least completed post-secondary, population 25+, male (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.PO.MA.ZS,성공,1822,21573,본문,,0,,2026-12-23
+SE.SEC.CUAT.PO.ZS,"Educational attainment, at least completed post-secondary, population 25+, total (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.PO.ZS,성공,1429,19679,본문,,0,,2026-12-23
+SE.SEC.CUAT.UP.FE.ZS,"Educational attainment, at least completed upper secondary, population 25+, female (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.UP.FE.ZS,성공,2238,28601,본문,,0,,2026-12-23
+SE.SEC.CUAT.UP.MA.ZS,"Educational attainment, at least completed upper secondary, population 25+, male (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.UP.MA.ZS,성공,2228,28443,본문,,0,,2026-12-23
+SE.SEC.CUAT.UP.ZS,"Educational attainment, at least completed upper secondary, population 25+, total (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.CUAT.UP.ZS,성공,2251,28597,본문,,0,,2026-12-23
+SE.SEC.DURS,"Secondary education, duration (years)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.DURS,성공,14044,38103,본문,,0,,2026-12-23
+SE.SEC.ENRL,"Secondary education, pupils",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL,성공,10379,77992,본문,,0,,2026-12-23
+SE.SEC.ENRL.FE.ZS,"Secondary education, pupils (% female)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL.FE.ZS,성공,7968,62230,본문,,0,,2026-12-23
+SE.SEC.ENRL.GC,"Secondary education, general pupils",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL.GC,성공,9355,64669,본문,,0,,2026-12-23
+SE.SEC.ENRL.GC.FE.ZS,"Secondary education, general pupils (% female)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL.GC.FE.ZS,성공,8862,69180,본문,,0,,2026-12-23
+SE.SEC.ENRL.LO.TC.ZS,"Pupil-teacher ratio, lower secondary",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL.LO.TC.ZS,성공,4103,51272,본문,,0,,2026-12-23
+SE.SEC.ENRL.TC.ZS,"Pupil-teacher ratio, secondary",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL.TC.ZS,성공,6334,50651,본문,,0,,2026-12-23
+SE.SEC.ENRL.UP.TC.ZS,"Pupil-teacher ratio, upper secondary",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL.UP.TC.ZS,성공,3924,49432,본문,,0,,2026-12-23
+SE.SEC.ENRL.VO,"Secondary education, vocational pupils",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL.VO,성공,8320,54930,본문,,0,,2026-12-23
+SE.SEC.ENRL.VO.FE.ZS,"Secondary education, vocational pupils (% female)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRL.VO.FE.ZS,성공,7333,58592,본문,,0,,2026-12-23
+SE.SEC.ENRR,"School enrollment, secondary (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRR,성공,9761,90276,본문,,0,,2026-12-23
+SE.SEC.ENRR.FE,"School enrollment, secondary, female (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRR.FE,성공,9085,85804,본문,,0,,2026-12-23
+SE.SEC.ENRR.MA,"School enrollment, secondary, male (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.ENRR.MA,성공,9077,85603,본문,,0,,2026-12-23
+SE.SEC.NENR,"School enrollment, secondary (% net)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.NENR,성공,4006,33881,본문,,0,,2026-12-23
+SE.SEC.NENR.FE,"School enrollment, secondary, female (% net)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.NENR.FE,성공,3807,32644,본문,,0,,2026-12-23
+SE.SEC.NENR.MA,"School enrollment, secondary, male (% net)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.NENR.MA,성공,3808,32696,본문,,0,,2026-12-23
+SE.SEC.PRIV.ZS,"School enrollment, secondary, private (% of total secondary)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.PRIV.ZS,성공,3127,25865,본문,,0,,2026-12-23
+SE.SEC.PROG.FE.ZS,"Progression to secondary school, female (%)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.PROG.FE.ZS,성공,4231,34195,본문,,0,,2026-12-23
+SE.SEC.PROG.MA.ZS,"Progression to secondary school, male (%)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.PROG.MA.ZS,성공,4267,33990,본문,,0,,2026-12-23
+SE.SEC.PROG.ZS,Progression to secondary school (%),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.PROG.ZS,성공,5048,41012,본문,,0,,2026-12-23
+SE.SEC.TCAQ.FE.ZS,"Trained teachers in secondary education, female (% of female teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.FE.ZS,성공,1871,20708,본문,,0,,2026-12-23
+SE.SEC.TCAQ.LO.FE.ZS,"Trained teachers in lower secondary education, female (% of female teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.LO.FE.ZS,성공,1524,16778,본문,,0,,2026-12-23
+SE.SEC.TCAQ.LO.MA.ZS,"Trained teachers in lower secondary education, male (% of male teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.LO.MA.ZS,성공,1523,16814,본문,,0,,2026-12-23
+SE.SEC.TCAQ.LO.ZS,Trained teachers in lower secondary education (% of total teachers),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.LO.ZS,성공,1629,18048,본문,,0,,2026-12-23
+SE.SEC.TCAQ.MA.ZS,"Trained teachers in secondary education, male (% of male teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.MA.ZS,성공,1871,20821,본문,,0,,2026-12-23
+SE.SEC.TCAQ.UP.FE.ZS,"Trained teachers in upper secondary education, female (% of female teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.UP.FE.ZS,성공,1370,15072,본문,,0,,2026-12-23
+SE.SEC.TCAQ.UP.MA.ZS,"Trained teachers in upper secondary education, male (% of male teachers)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.UP.MA.ZS,성공,1370,15053,본문,,0,,2026-12-23
+SE.SEC.TCAQ.UP.ZS,Trained teachers in upper secondary education (% of total teachers),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.UP.ZS,성공,1500,16627,본문,,0,,2026-12-23
+SE.SEC.TCAQ.ZS,Trained teachers in secondary education (% of total teachers),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCAQ.ZS,성공,2041,22841,본문,,0,,2026-12-23
+SE.SEC.TCHR,"Secondary education, teachers",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCHR,성공,8081,58828,본문,,0,,2026-12-23
+SE.SEC.TCHR.FE,"Secondary education, teachers, female",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCHR.FE,성공,7157,52578,본문,,0,,2026-12-23
+SE.SEC.TCHR.FE.ZS,"Secondary education, teachers (% female)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.TCHR.FE.ZS,성공,7148,85593,본문,,0,,2026-12-23
+SE.SEC.UNER.LO.FE.ZS,"Adolescents out of school, female (% of female lower secondary school age)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.UNER.LO.FE.ZS,성공,2925,36654,본문,,0,,2026-12-23
+SE.SEC.UNER.LO.MA.ZS,"Adolescents out of school, male (% of male lower secondary school age)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.UNER.LO.MA.ZS,성공,2913,36465,본문,,0,,2026-12-23
+SE.SEC.UNER.LO.ZS,Adolescents out of school (% of lower secondary school age),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.SEC.UNER.LO.ZS,성공,3544,44024,본문,,0,,2026-12-23
+SE.TER.CUAT.BA.FE.ZS,"Educational attainment, at least Bachelor's or equivalent, population 25+, female (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.BA.FE.ZS,성공,1508,20915,본문,,0,,2026-12-23
+SE.TER.CUAT.BA.MA.ZS,"Educational attainment, at least Bachelor's or equivalent, population 25+, male (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.BA.MA.ZS,성공,1500,20764,본문,,0,,2026-12-23
+SE.TER.CUAT.BA.ZS,"Educational attainment, at least Bachelor's or equivalent, population 25+, total (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.BA.ZS,성공,1509,20761,본문,,0,,2026-12-23
+SE.TER.CUAT.DO.FE.ZS,"Educational attainment, Doctoral or equivalent, population 25+, female (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.DO.FE.ZS,성공,1007,14422,본문,,0,,2026-12-23
+SE.TER.CUAT.DO.MA.ZS,"Educational attainment, Doctoral or equivalent, population 25+, male (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.DO.MA.ZS,성공,1016,14560,본문,,0,,2026-12-23
+SE.TER.CUAT.DO.ZS,"Educational attainment, Doctoral or equivalent, population 25+, total (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.DO.ZS,성공,1013,14574,본문,,0,,2026-12-23
+SE.TER.CUAT.MS.FE.ZS,"Educational attainment, at least Master's or equivalent, population 25+, female (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.MS.FE.ZS,성공,1217,17360,본문,,0,,2026-12-23
+SE.TER.CUAT.MS.MA.ZS,"Educational attainment, at least Master's or equivalent, population 25+, male (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.MS.MA.ZS,성공,1214,17238,본문,,0,,2026-12-23
+SE.TER.CUAT.MS.ZS,"Educational attainment, at least Master's or equivalent, population 25+, total (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.MS.ZS,성공,1211,17206,본문,,0,,2026-12-23
+SE.TER.CUAT.ST.FE.ZS,"Educational attainment, at least completed short-cycle tertiary, population 25+, female (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.ST.FE.ZS,성공,2224,29609,본문,,0,,2026-12-23
+SE.TER.CUAT.ST.MA.ZS,"Educational attainment, at least completed short-cycle tertiary, population 25+, male (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.ST.MA.ZS,성공,2265,29757,본문,,0,,2026-12-23
+SE.TER.CUAT.ST.ZS,"Educational attainment, at least completed short-cycle tertiary, population 25+, total (%) (cumulative)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.CUAT.ST.ZS,성공,2295,29832,본문,,0,,2026-12-23
+SE.TER.ENRL.TC.ZS,"Pupil-teacher ratio, tertiary",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.ENRL.TC.ZS,성공,3832,31266,본문,,0,,2026-12-23
+SE.TER.ENRR,"School enrollment, tertiary (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.ENRR,성공,8929,108796,본문,,0,,2026-12-23
+SE.TER.ENRR.FE,"School enrollment, tertiary, female (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.ENRR.FE,성공,8062,99447,본문,,0,,2026-12-23
+SE.TER.ENRR.MA,"School enrollment, tertiary, male (% gross)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.ENRR.MA,실패,,,,,,TimeoutError: The read operation timed out,2026-12-23
+SE.TER.TCHR.FE.ZS,"Tertiary education, academic staff (% female)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.TER.TCHR.FE.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.CPRM.ZS,"Current education expenditure, primary (% of total expenditure in primary public institutions)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.CPRM.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.CSEC.ZS,"Current education expenditure, secondary (% of total expenditure in secondary public institutions)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.CSEC.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.CTER.ZS,"Current education expenditure, tertiary (% of total expenditure in tertiary public institutions)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.CTER.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.CTOT.ZS,"Current education expenditure, total (% of total expenditure in public institutions)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.CTOT.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.PRIM.PC.ZS,"Government expenditure per student, primary (% of GDP per capita)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.PRIM.PC.ZS,성공,1906,16854,본문,,0,,2026-12-23
+SE.XPD.PRIM.ZS,Expenditure on primary education (% of government expenditure on education),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.PRIM.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.SECO.PC.ZS,"Government expenditure per student, secondary (% of GDP per capita)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.SECO.PC.ZS,성공,1677,15062,본문,,0,,2026-12-23
+SE.XPD.SECO.ZS,Expenditure on secondary education (% of government expenditure on education),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.SECO.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.TERT.PC.ZS,"Government expenditure per student, tertiary (% of GDP per capita)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.TERT.PC.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.TERT.ZS,Expenditure on tertiary education (% of government expenditure on education),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.TERT.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SE.XPD.TOTL.GB.ZS,"Government expenditure on education, total (% of government expenditure)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.TOTL.GB.ZS,성공,5808,64245,본문,,0,,2026-12-23
+SE.XPD.TOTL.GD.ZS,"Government expenditure on education, total (% of GDP)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SE.XPD.TOTL.GD.ZS,성공,6530,77475,본문,,0,,2026-12-23
+SH.DTH.0509,Number of deaths ages 5-9 years,,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SH.DTH.0509,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SH.DTH.1014,Number of deaths ages 10-14 years,,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SH.DTH.1014,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SH.DTH.1519,Number of deaths ages 15-19 years,,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SH.DTH.1519,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SH.DTH.2024,Number of deaths ages 20-24 years,,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SH.DTH.2024,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SH.DYN.0509,"Probability of dying among children ages 5-9 years (per 1,000)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SH.DYN.0509,성공,8540,47194,본문,,0,,2026-12-23
+SH.DYN.1014,"Probability of dying among adolescents ages 10-14 years (per 1,000)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SH.DYN.1014,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SH.DYN.1519,"Probability of dying among adolescents ages 15-19 years (per 1,000)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SH.DYN.1519,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SH.DYN.2024,"Probability of dying among youth ages 20-24 years (per 1,000)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SH.DYN.2024,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SL.TLF.TOTL.FE.ZS,"Labor force, female (% of total labor force)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SL.TLF.TOTL.FE.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SL.TLF.TOTL.IN,"Labor force, total",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SL.TLF.TOTL.IN,성공,8446,68467,본문,,0,,2026-12-23
+SL.UEM.TOTL.FE.ZS,"Unemployment, female (% of female labor force) (modeled ILO estimate)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SL.UEM.TOTL.FE.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SL.UEM.TOTL.MA.ZS,"Unemployment, male (% of male labor force) (modeled ILO estimate)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SL.UEM.TOTL.MA.ZS,실패,,,,,,HTTPError: HTTP Error 502: Bad Gateway,2026-12-23
+SL.UEM.TOTL.ZS,"Unemployment, total (% of total labor force) (modeled ILO estimate)",,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS,성공,8211,60630,본문,,0,,2026-12-23
+SP.POP.0014.TO.ZS,Population ages 0-14 (% of total population),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SP.POP.0014.TO.ZS,성공,17490,213641,본문,,0,,2026-12-23
+SP.POP.1564.TO.ZS,Population ages 15-64 (% of total population),,"World Bank, CC BY 4.0",https://data.worldbank.org/indicator/SP.POP.1564.TO.ZS,성공,17490,212826,본문,,0,,2026-12-23
