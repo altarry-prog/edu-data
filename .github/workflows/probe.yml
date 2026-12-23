@@ -21,4 +21,5 @@ jobs:
       CHILDINFO_KEY: ${{ secrets.CHILDINFO_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - run: python3 collectors/probe.py
+      - run: python3 collectors/peek.py
+      - run: timeout 600 python3 collectors/probe.py
