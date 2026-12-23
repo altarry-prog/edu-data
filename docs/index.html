@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교육 데이터 보기</title>
+<meta name="description" content="우리 지역의 학교, 아이들 수, 학교도서관, 평생학습 자료를 공개 자료로 봅니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231d4a3b'/%3E%3Cpath d='M7 22h18M9 17l5-7 4 4 5-5' stroke='%23f4d06f' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 가기</a>
+<header class="top">
+  <a class="name" href="#area">교육 데이터 보기</a>
+  <nav aria-label="화면">
+    <a href="#area" data-v="area">우리 지역</a>
+    <a href="#find" data-v="find">자료 찾기</a>
+    <a href="#status" data-v="status">수집 현황</a>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+
+<section id="v-area" hidden>
+  <div class="board">
+    <h1 class="sr">우리 지역 교육 자료</h1>
+    <div class="say">
+      <span class="pick"><label class="sr" for="sido">시도</label><select id="sido"></select>
+      <label class="sr" for="sgg">시군구</label><select id="sgg"></select></span><span>에는</span>
+      <p id="sentence" aria-live="polite">자료를 읽는 중입니다.</p>
+    </div>
+    <p class="chalk" id="boardNote"></p>
+  </div>
+  <div id="areaBody" hidden>
+    <article>
+      <h2>아이와 청소년 수</h2>
+      <p class="lead" id="kidsLead"></p>
+      <div id="kids"></div>
+    </article>
+    <article>
+      <h2>다른 지역과 견주면</h2>
+      <p class="lead">가는 선 하나가 시군구 한 곳입니다. 다른 지역의 이름은 적지 않았습니다.</p>
+      <div id="compare"></div>
+    </article>
+    <div class="two">
+      <article>
+        <h2>학교</h2>
+        <div id="schools"></div>
+      </article>
+      <article>
+        <h2>학교도서관의 사서교사</h2>
+        <div id="library"></div>
+      </article>
+      <article>
+        <h2>평생학습</h2>
+        <div id="lifelong"></div>
+      </article>
+      <article>
+        <h2>폐교</h2>
+        <div id="closed"></div>
+      </article>
+    </div>
+    <article>
+      <h2>학교 목록</h2>
+      <div class="tools">
+        <div class="grow"><label for="sq">학교 이름</label><input type="search" id="sq" autocomplete="off"></div>
+        <div><label for="sl">학교급</label><select id="sl"><option value="">전체</option><option>초등학교</option><option>중학교</option><option>고등학교</option></select></div>
+      </div>
+      <p class="quiet" id="sCount" role="status"></p>
+      <div class="scroll" id="sList" tabindex="0" role="region" aria-label="학교 목록 표"></div>
+    </article>
+    <article>
+      <h2>쓴 자료</h2>
+      <div id="sources"></div>
+    </article>
+  </div>
+</section>
+
+<section id="v-find" hidden>
+  <h1>자료 찾기</h1>
+  <p class="lead" id="findLead">색인을 읽는 중입니다.</p>
+  <div class="tools">
+    <div class="grow"><label for="q">자료나 기관 이름</label><input type="search" id="q" placeholder="예: 고양, 문해교육, 평생학습" autocomplete="off"></div>
+    <div><label for="fAxis">갈래</label><select id="fAxis"><option value="">전체</option></select></div>
+    <div><label for="fState">상태</label><select id="fState"><option value="">전체</option></select></div>
+  </div>
+  <p class="quiet" id="fCount" role="status"></p>
+  <ul class="items" id="items"></ul>
+  <button id="more" hidden>50건 더 보기</button>
+</section>
+
+<section id="v-status" hidden>
+  <h1>수집 현황</h1>
+  <p class="lead" id="stLead">현황을 읽는 중입니다.</p>
+  <div id="stBody"></div>
+</section>
+</main>
+<footer>
+  <p>공개된 자료만 모았습니다. 학생 개인 자료, 시설 전화번호와 위치 좌표는 싣지 않습니다. 원자료의 신고가 늦거나 빠지면 숫자가 실제와 다를 수 있습니다.</p>
+  <p><a href="https://github.com/altarry-prog/edu-data">자료와 프로그램이 있는 곳(GitHub)</a> <span id="made"></span></p>
+</footer>
+<noscript>이 화면은 자바스크립트를 켜야 보입니다.</noscript>
+<script src="app.js"></script>
+</body>
+</html>
