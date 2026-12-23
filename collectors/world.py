@@ -35,6 +35,7 @@ SMALL = 100 * 1024              # 묶은 뒤 이보다 크면 Release 로
 SOURCE_FULL = 5 * 1024 * 1024   # 원천 하나가 저장소 본문에 쓰는 자리. 차면 그 뒤는 모두 Release 로
 RAW_MAX = 500 * 1024 * 1024
 RETRY_DAYS = 7
+csv.field_size_limit(1 << 30)     # 지도 도형이 든 칸은 13만 글자를 넘는다
 CAT = ["id", "제목", "갱신일", "이용조건", "주소", "상태", "줄", "크기", "자리", "뺀 칸", "가린 칸", "비고", "수집일"]
 EDU = re.compile(r"educat|school|pupil|student|teacher|kindergarten|early childhood|childcare|literacy|apprentic|universit|tertiary|"
                  r"vocational|lifelong|adult learning|\bPISA\b|\bTALIS\b|\bPIAAC\b", re.I)
@@ -43,7 +44,7 @@ DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|\bfax\b|e-?mail|courriel|latitude
                   r"pr[ée]nom|^nom$|^nom_(?:de_famille|naissance|usage)|nom_pr[ée]|first_?name|last_?name|surname|full_?name|orcid|idref|auteur|laur[ée]at|"
                   r"charg[ée]_de|voornaam|achternaam|校長|校长|負責人|聯絡|電話|傳真|經度|緯度|supervisor|chairman|"
                   r"(?<![a-z])phone|faxnumm|^mail(?:_|$)|_mail$|传真|电话|联络|联系(?:人|电话)|负责人|经度|纬度|姓名|主持人|供應商名稱|^latlng$|^long$|"
-                  r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$", re.I)
+                  r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$|officer\s*/\s*member|作者$|得獎者|獲獎者|受獎人|指導(?:教師|老師)$|開課老師|教師名稱|董事長", re.I)
 FAMILY = re.compile(r"^(?:father|mother|p[èe]re|m[èe]re|vader|moeder|父親|母親)(?:['_ ]?s?[_ ]?name)?$", re.I)   # 부모 이름 칸이 있으면 사람마다 한 줄인 자료
 # 칸 이름이 그냥 name 이어도 값이 사람 이름 꼴이면 뺀다: 'Mr. PANG Chor-fu', 'Abbott, Arthur', 'HO Yin-ping', 'Nelly DUPONT'
 PERSON = re.compile(r"^(?:(?:The )?(?:Hon|Dr|Mr|Mrs|Ms|Miss|Prof|Professor|Rev|Sir|Mme|Mlle)\b\.? ?\S+.{0,40}|[A-Z][A-Za-z'-]+, (?:[A-Z][a-z]+|[A-Z]\.?)(?: [A-Z][a-z.]*)*(?:\|.*)?|"
@@ -51,6 +52,11 @@ PERSON = re.compile(r"^(?:(?:The )?(?:Hon|Dr|Mr|Mrs|Ms|Miss|Prof|Professor|Rev|S
 KID = re.compile(r"pupil|student|enrol|headcount|[ée]l[èe]ves?|effectif|[ée]tudiant|apprenti|candidat|leerling|studenten|inschrij|gediplom|aantal|"
                  r"admis|pr[ée]sents|inscrits", re.I)
 KID_NOT = re.compile(r"taux|pour_?cent|percent|rate|ratio|pct|code|year|ann[ée]e|teacher|enseignant|libell|name|naam|nom_|type|indice|ips|moyen|average|class(?:e|es)$|valeur_ajout", re.I)
+
+
+# 성씨 한 자와 이름 한두 자. 高雄市, 高中職 같은 지명과 학교급은 끝 글자로 가른다
+ZH_NAME = re.compile(r"[陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴][\u4e00-\u9fff○Ｏ*]{1,2}(?<![市縣區鄉鎮校部會院所系科班職中小學社館處局府園])")
+AT_LEAST = 8
 
 
 class Skip(Exception):
@@ -425,7 +431,17 @@ def people_cols(cols, rows):
     out = set()
     for i in (i for i, c in enumerate(cols) if NAMEISH.search(c)):
         v = {r[i].strip() for r in rows if i < len(r) and r[i].strip()}
-        if len(v) >= 8 and sum(bool(PERSON.match(x)) for x in v) > len(v) / 2:
+        if len(v) >= AT_LEAST and sum(bool(PERSON.match(x)) for x in v) > len(v) / 2:
+            out.add(i)
+    return out
+
+
+def zh_people(cols, rows):
+    """값의 40% 넘게 중국어 사람 이름 꼴인 칸 번호. 기관과 사람이 섞여 있어 칸을 빼지 않고 이름만 지운다."""
+    out = set()
+    for i in range(len(cols)):
+        v = {re.sub(r"\s+", "", r[i]) for r in rows if i < len(r) and r[i].strip()}
+        if len(v) >= AT_LEAST and sum(bool(ZH_NAME.fullmatch(x)) for x in v) > len(v) * 0.4:
             out.add(i)
     return out
 
@@ -462,9 +478,12 @@ def tidy(b, sep=",", org=False, alt=()):
         raise RuntimeError("칸이 하나뿐")
     if any(FAMILY.match(c.strip()) for c in cols):
         raise Skip("사람마다 한 줄인 자료로 보임")
-    first = list(itertools.islice(rd, 300))
+    first = list(itertools.islice(rd, 2000))
     names = people_cols(cols, first)
-    keep = [i for i, c in enumerate(cols) if i not in names and not DROP.search(c.strip())]
+    keep = [i for i, c in enumerate(cols) if i not in names and not DROP.search(re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", c.strip()))]   # '姓    名' 도 뺀다
+    if any(re.search(r"reason for travel", c, re.I) for c in cols):   # 직원 출장 내역: 줄마다 직원 이름
+        keep = [i for i in keep if cols[i].strip().lower() != "name"]
+    who = {n for n, i in enumerate(keep) if i in zh_people(cols, first)} if alt else set()
     kid = [n for n, i in enumerate(keep) if org and KID.search(cols[i]) and not KID_NOT.search(cols[i])]
     out, lines, hid = io.BytesIO(), 0, 0
     with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9 if len(b) < 5e7 else 6) as g, io.TextIOWrapper(g, encoding="utf-8", newline="") as t:
@@ -474,6 +493,9 @@ def tidy(b, sep=",", org=False, alt=()):
             if not r:
                 continue
             r = [clean.scrub_mail(r[i]) if i < len(r) else "" for i in keep]
+            for n in who:
+                if ZH_NAME.fullmatch(re.sub(r"\s+", "", r[n])):
+                    r[n] = clean.personal.GONE
             if kid:
                 num = {n: clean.number(r[n]) for n in kid}
                 low = [n for n, v in num.items() if v and v < 10]
@@ -512,8 +534,9 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
         if not items:
             raise RuntimeError("목록이 비어 있음")
     except Exception as e:  # noqa: BLE001
-        got = sum(r["상태"] == "성공" for r in old.values())
-        meta.update({"상태": "일부" if got else "접속 안 됨", "건수": got, "비고": f"목록 못 받음: {type(e).__name__}: {str(e)[:160]}"})
+        cnt = collections.Counter(r["상태"] for r in old.values())   # 앞서 받은 것은 그대로 있으므로 수도 그대로 적는다
+        meta.update({"상태": "일부" if cnt["성공"] else "접속 안 됨", "건수": sum(int(r["줄"] or 0) for r in old.values() if r["상태"] == "성공"),
+                     "목록": len(old), "상태별": dict(cnt), "비고": f"목록 못 받음: {type(e).__name__}: {str(e)[:160]}"})
         with open(os.path.join(out, "meta.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, indent=1)
         log(f"[{name}] {meta['상태']} {meta['비고']}")

@@ -21,6 +21,17 @@ jobs:
         with: { python-version: "3.12" }
       - name: 시험
         run: python3 -m unittest discover -s tests
+      - name: 올린 표 다시 거르기(catalog/recheck.json 에 적은 것만, 끝낸 것은 건너뜀)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          python3 -u collectors/reclean.py
+          git config user.name "edu-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data catalog
+          git diff --cached --quiet && exit 0
+          git commit -qm "reclean: $(date +%F) 올린 표 다시 거름"
+          for i in $(seq 1 6); do git pull --rebase --autostash -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i*10)); done
+          exit 1
       - name: 목록(25일 넘었거나 없으면)
         run: |
           D=$(python3 -c "import json;print(json.load(open('catalog/edu_catalog.meta.json'))['수집일'])" 2>/dev/null || echo 2000-01-01)

@@ -15,17 +15,21 @@ COORD = r"위도|경도|좌표|^lat|^lon|^lng|latitude|longitude|mapx|mapy|crdnt
 PERSON = r"대표자|설립자(명|성명)|담당자|관리자명|성명|작성자|등록자|신청자|원장명|교장명|학교장|관장명|강사|교수명|학생명|학번|수험번호|저자명|rprsv|charger|owner|책임자|게시자|질문자|답변자|신청인$|신청자"
 POST = r"게시(?:물|글)?\s*내용|본문|댓글|답변"   # 게시글 본문에는 담당자 이름과 전화가 섞여 있다
 DROP = re.compile(f"{CONTACT}|{COORD}|{PERSON}|{POST}", re.I)
-PEOPLE = re.compile(r"묻고\s*답하기|질의\s*응답|민원|댓글|이용자별|회원\s*정보|신청자|신청\s*정보|참여자\s*(?:명단|정보)|상담\s*(?:신청|내역|글)")
+PEOPLE = re.compile(r"묻고\s*답하기|질의\s*응답|민원|댓글|이용자별|회원\s*정보|신청자|신청\s*정보|참여자\s*(?:명단|정보)|상담\s*(?:신청|내역|글)|익명\s*신고")
+# 숫자(교장 수)일 수도 이름일 수도 있는 칸: 값이 사람 이름 꼴일 때만 뺀다. 책의 저자 칸은 둔다
+ROLE_COL = re.compile(r"교장|교감|원장|원감|행정실장|총장|이사장|설립자|운영자|감독(?:명|자|관)?$|연구원$|수상자|예금주|예약자|구연자|구술자|채록자|발표자")
+SHORT_PHONE = re.compile(r"\s*(?!(?:19|20)\d\d-(?:19|20)\d\d)\d{3,4}-\d{4}\s*")   # 지역번호 없는 전화. 2025-2026 같은 학년도는 아니다
 LONG = 300   # 글자 수 평균이 이보다 길면 게시글 본문으로 보고 뺀다
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"(?<![0-9])(?:0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}|0(?:2|[3-6][1-5]|1[016789]|70|50[0-9]?)[-.)\s]{0,2}[0-9]{3,4}[-.\s][0-9]{4}(?![0-9])|1[568][0-9]{2}-[0-9]{4}(?![0-9])|010[2-9][0-9]{7}(?![0-9]))")
 COORD_PAIR = re.compile(r"\s*(?:12[4-9]|13[0-2]|3[3-9])\.\d{4,}\s*,\s*(?:12[4-9]|13[0-2]|3[3-9])\.\d{4,}\s*")
 
 LOW, HID = "<10", "가림"
-_KID = r"학생|원아|유아|아동|재학|재적|입학|졸업|진학|취학|신입생|학업중단|전입|전출|휴학|자퇴|퇴학|중퇴|중도탈락|수강|다문화|장애"
+_KID = r"학생|원아|유아|아동|재학|재적|입학|졸업|진학|취학|신입생|학업중단|전입|전출|휴학|자퇴|퇴학|중퇴|중도탈락|수강|다문화|장애|남자아이|여자아이"
 SURE = re.compile(rf"(?:{_KID}).*(?:수|인원|명|자|생|아|계|남|여)(?:\(.*\))?$|^(?:{_KID})")
-GENERIC = re.compile(r"^(?:남|여|남자|여자|계|합계|총계|소계|전체|인원|인원수|총인원|명수)(?:\(명\))?$|^(?:만\s*)?\d\s*(?:학년|세)")
-NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|건수|개소|면적|금액|비용|단가|예산|비율|율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원|순위|점수|구분|주소|기관수|시설수|개수")
+GENERIC = re.compile(r"^(?:남|여|남자|여자|계|합계|총계|소계|전체|인원|인원수|총인원|명수)(?:\(명\))?$|^(?:만\s*)?\d\s*(?:학년|세)|"
+                     r"_(?:남|여|계)$|(?:학생|장애)$|(?:참여|현재|재실)\s*인원(?:\s*계)?$")
+NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|건수|개소|면적|금액|비용|단가|예산|비율|율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|수용")
 CTX = re.compile(rf"{_KID}|학년|학급")
 VALUE = re.compile(r"^(?:값|수|수치|수치값|데이터|데이터값|통계값|인원|인원수|명|data|value)(?:\(명\))?$", re.I)
 KID_ITEM = re.compile(r"(?:학생|원아|유아|아동|재학생|졸업|입학|학업중단).*(?:수|인원|자|생)|^(?:학생|원아)$")
@@ -73,7 +77,7 @@ def count_cols(cols, name=""):
     ctx = CTX.search(name) or any(CTX.search(str(c)) for c in cols)
     out = []
     for c in cols:
-        k = re.sub(r"\s+", "", str(c))
+        k = re.sub(r"_\d+$", "", re.sub(r"\s+", "", str(c)))   # 같은 이름이 되풀이되면 뒤에 _2 가 붙는다
         if not NOT.search(str(c)) and (SURE.search(k) or (ctx and GENERIC.search(k))):
             out.append(c)
     return out
@@ -146,6 +150,18 @@ def wordy(rows, c):
     return bool(v) and sum(v) / len(v) > LONG
 
 
+def hidden_people(rows):
+    """값을 봐야 아는 칸: 사람 이름이 든 직책 칸, 지역번호 없는 전화 칸(머리줄이 없어 칸 이름이 전화번호인 표 포함)."""
+    out = []
+    for c in dict.fromkeys(k for r in rows for k in r):
+        v = {str(r.get(c) or "").strip() for r in rows} - {""}
+        role = ROLE_COL.search(str(c)) and sum(personal.name_like(x) for x in v) > len(v) * 0.2
+        tel = 0 if re.search(r"ISSN|표준", str(c), re.I) else sum(bool(SHORT_PHONE.fullmatch(x)) for x in v)
+        if role or (tel >= 3 and tel > len(v) / 2) or SHORT_PHONE.fullmatch(re.sub(r"_\d+$", "", str(c))):
+            out.append(c)
+    return out
+
+
 def clean(rows, pk, name=""):
     """원천 줄 → (올릴 줄, 뺀 칸, 가린 칸 수, 통째로 안 올리는 까닭)."""
     cols = list(dict.fromkeys(k for r in rows for k in r))
@@ -156,6 +172,9 @@ def clean(rows, pk, name=""):
     out, gone, why = personal.apply("portal_files", pk, out)
     if why:
         return [], cols, 0, why
+    hide = hidden_people(out)
+    if hide:
+        gone, out = gone + hide, [{k: v for k, v in r.items() if k not in hide} for r in out]
     out, n = mask_small(out, name)
     return out, [c for c in cols if c not in keep or c in gone], n, ""
 

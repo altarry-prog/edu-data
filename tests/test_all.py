@@ -13,6 +13,7 @@ import catalog  # noqa: E402
 import clean  # noqa: E402
 import fetch  # noqa: E402
 import portal_files as pf  # noqa: E402
+import reclean  # noqa: E402
 import release  # noqa: E402
 import tables  # noqa: E402
 import world  # noqa: E402
@@ -109,6 +110,24 @@ class Clean(unittest.TestCase):
     def test_person_rows_not_public(self):
         out, _, _, why = clean.clean([{"성별": "여", "연령": "11", "신청과목": "수영"}], "1")
         self.assertTrue(why and not out)
+
+    def test_role_columns_by_value(self):
+        rows = [{"학교명": f"{a}초", "교장": n, "설립자(운영자)": n, "ISSN": f"1234-567{i}"} for i, (a, n) in enumerate((("가", "홍길동"), ("나", "김철수"), ("다", "이영희")))]
+        self.assertEqual(clean.clean(rows, "1")[0][0], {"학교명": "가초", "ISSN": "1234-5670"})
+        self.assertEqual(clean.clean([{"시도": "경기", "교장": "1200"}], "1")[1], [])   # 교장 수
+        self.assertTrue(clean.clean([{"신고제목": "가"}], "1", "누리집 익명신고 현황정보")[3])
+
+    def test_phone_without_area_code(self):
+        rows = [{"학교": "가", "칸11": f"629-148{i}", "학년도": "2025-2026", "438-9321": ""} for i in range(4)]
+        self.assertEqual(list(clean.clean(rows, "1")[0][0]), ["학교", "학년도"])
+
+    def test_mask_more_student_columns(self):
+        f = lambda r, name="": clean.mask_small([r], name)[0][0]  # noqa: E731
+        self.assertEqual(f({"원아수_2": "3", "학급수_2": "3"}), {"원아수_2": "<10", "학급수_2": "3"})
+        self.assertEqual(f({"졸업자_남": "50", "프리랜서_남": "2", "모집인원_계": "4"})["프리랜서_남"], "<10")
+        self.assertEqual(f({"모집인원_계": "4", "졸업자": "50"})["모집인원_계"], "4")
+        self.assertEqual(f({"반": "가", "남자아이수": "5", "여자아이수": "8"}), {"반": "가", "남자아이수": "<10", "여자아이수": "<10"})
+        self.assertEqual(f({"국가": "가", "교환학생": "3"})["교환학생"], "<10")
 
     def test_region(self):
         self.assertEqual(clean.region({"도로명주소": "(14500) 경기도 부천시 원미구 1"}), ("경기도", "부천시"))
@@ -271,7 +290,8 @@ class World(unittest.TestCase):
     def test_list_down_keeps_old(self):
         with tempfile.TemporaryDirectory() as d:
             world_run(lambda h: [world.item("b", "나", "1", load=lambda: b"a,b\n1,2\n")], d)
-            self.assertEqual(world_run(lambda h: boom(), d)["상태"], "일부")
+            m = world_run(lambda h: boom(), d)
+            self.assertEqual((m["상태"], m["건수"], m["목록"], m["상태별"]), ("일부", 1, 1, {"성공": 1}))   # 줄 수와 표 수가 사라지지 않는다
             self.assertEqual(len(world.read_cat(os.path.join(d, "data", "world", "x", "catalog.csv"))), 1)
 
     def test_blocked_source_stops(self):
@@ -337,9 +357,47 @@ class World(unittest.TestCase):
     def test_release_retries_then_gives_url(self):
         class R:
             def __init__(self, c):
-                self.returncode, self.stderr = c, ""
+                self.returncode, self.stderr, self.stdout = c, "", ""
         codes = iter([1, 0, 1, 0])
+        release._files.clear()
         self.assertTrue(release.put("t", "n.gz", b"x", gh=lambda *a: R(next(codes)), sleep=lambda *_: None).endswith("/t/n.gz"))
+
+    def test_full_release_goes_to_next(self):
+        """파일 1,000개 한도: 찬 묶음 다음 것으로 가고, 이미 있는 이름은 제자리에 덮어쓴다."""
+        class R:
+            returncode, stderr = 0, ""
+
+            def __init__(self, out="", code=0):
+                self.stdout, self.returncode = out, code
+
+        def gh(*a):
+            calls.append(a[:3])
+            return (R("\n".join(f"{i}.gz" for i in range(1000))) if a[2] == "w" else R(code=1)) if a[1] == "view" else R()
+        calls = []
+        release._files.clear()
+        self.assertIn("/w-2/new.gz", release.put("w", "new.gz", b"x", gh=gh))
+        self.assertIn("/w/5.gz", release.put("w", "5.gz", b"x", gh=gh))
+        self.assertIn("/w-2/new2.gz", release.put("w", "new2.gz", b"x", gh=gh))
+        self.assertEqual(sum(c[1] == "create" for c in calls), 1)
+        release._files.clear()
+
+    def test_chinese_names_masked_orgs_kept(self):
+        who = ["王小明", "李 大 同", "陳美", "林志玲", "張三豐", "黃一中", "吳念真", "劉若英", "國立臺灣大學", "高雄市"]
+        b = ("年度,受款人,姓  名\n" + "".join(f"1,{w},{w}\n" for w in who)).encode()
+        z, _, gone, _ = world.tidy(b, ",", True, world.CHINESE["taiwan"])
+        t = gzip.decompress(z).decode()
+        self.assertEqual(gone, ["姓  名"])
+        self.assertNotIn("王小明", t)
+        self.assertNotIn("李 大 同", t)
+        self.assertIn("國立臺灣大學", t)
+        self.assertIn("高雄市", t)
+
+    def test_travel_rows_lose_staff_name(self):
+        z = world.tidy(b"Name,Destination,Reason for travel\nA B,Seoul,x\n")[0]
+        self.assertEqual(gzip.decompress(z).decode().split("\r\n")[0], "Destination,Reason for travel")
+
+    def test_wide_cell(self):
+        self.assertEqual(world.tidy(b"a,b\n1," + b"x" * 200000 + b"\n")[1], 1)
 
     def test_tidy_rejects_html(self):
         with self.assertRaises(RuntimeError):
@@ -357,6 +415,43 @@ class World(unittest.TestCase):
         got = world.eurostat(http)
         self.assertEqual([x["id"] for x in got], ["educ_uoe_enra01"])
         self.assertEqual(got[0]["load"]().decode().split(), ["freq,geo,2023,2024", "A,DE,1,:"])
+
+
+class Reclean(unittest.TestCase):
+    """이미 올린 표 다시 거르기: 본문은 새로 쓰고, Release 는 덮어쓰고, 한 건이 실패해도 끝까지 간다."""
+    def test_all(self):
+        def gz(t):
+            return gzip.compress(t.encode("utf-8-sig"), mtime=0)
+        far = {"https://r/download/portal-2/2_1.csv.gz": gz("학교명,총장\n가대,홍길동\n"), "https://r/download/world-taiwan/t.csv.gz": gzip.compress("年度,得獎者\n1,王小明\n".encode())}
+        put = {}
+
+        def http(u):
+            if u not in far:
+                raise OSError("끊김")
+            return far[u]
+        with tempfile.TemporaryDirectory() as d:
+            j = os.path.join
+            os.makedirs(j(d, "catalog"))
+            for pk, name, part in (("1", "학교 현황", {"파일": "1.csv.gz", "칸": ["학교명", "교장"]}), ("2", "대학", {"파일": "https://r/download/portal-2/2_1.csv.gz", "칸": ["학교명", "총장"]}),
+                                   ("3", "익명신고 현황", {"파일": "1.csv.gz", "칸": ["제목"]}), ("4", "끊기는 것", {"파일": "https://r/download/portal-4/4_1.csv.gz", "칸": ["가"]})):
+                os.makedirs(j(d, "data", "portal", pk))
+                reclean.save(j(d, "data", "portal", pk, "meta.json"), {"자료": name, "상태": "성공", "비고": "", "표": [{"표": "표", "뺀 칸": [], "가린 칸": 0, **part}]})
+            for pk, t in (("1", "학교명,교장\n가초,홍길동\n"), ("3", "제목\n가\n")):
+                with open(j(d, "data", "portal", pk, "1.csv.gz"), "wb") as f:
+                    f.write(gz(t))
+            pf.write_csv(j(d, "data", "portal", "_state.csv"), [{"pk": p, "상태": "성공"} for p in "1234"], pf.STATE)
+            os.makedirs(j(d, "data", "world", "taiwan"))
+            pf.write_csv(j(d, "data", "world", "taiwan", "catalog.csv"), [{"id": "t", "상태": "성공", "자리": "https://r/download/world-taiwan/t.csv.gz"}], world.CAT)
+            reclean.save(j(d, "catalog", "recheck.json"), {"판": "1", "portal": ["4", "1", "2", "3"], "world": {"taiwan": ["t"]}})
+            go = lambda: reclean.run(d, http=http, put=lambda t, n, b: put.update({(t, n): gzip.decompress(b).decode("utf-8-sig")}), log=lambda *_: None)  # noqa: E731
+            self.assertEqual(list(go()), ["portal/4"])
+            self.assertEqual({k: v.split() for k, v in put.items()}, {("portal-2", "2_1.csv.gz"): ["학교명", "가대"], ("world-taiwan", "t.csv.gz"): ["年度", "1"]})
+            with gzip.open(j(d, "data", "portal", "1", "1.csv.gz"), "rt", encoding="utf-8-sig") as f:
+                self.assertEqual(f.read().split(), ["학교명", "가초"])
+            self.assertEqual({s["pk"]: s["상태"] for s in pf.load(j(d, "data", "portal", "_state.csv"))}, {"1": "성공", "2": "성공", "3": "정리본 없음", "4": "성공"})
+            self.assertFalse(os.path.exists(j(d, "data", "portal", "3", "1.csv.gz")))
+            put.clear()
+            self.assertEqual((list(go()), put), (["portal/4"], {}))   # 끝낸 것은 다시 하지 않고, 실패한 것만 다시 한다
 
 
 class PublicData(unittest.TestCase):
