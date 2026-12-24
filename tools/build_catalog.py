@@ -36,7 +36,7 @@ BASE = {"data/population": "바탕(인구)", "data/ordinance": "제도와 연구
         "data/facility-open": "학교 기본", "data/school-location": "학교 기본", "data/lifelong-facility": "평생교육", "data/lifelong-lecture": "평생교육"}
 COLS = ["이름", "기관", "갈래", "원천", "저장소", "폴더", "상태", "수집일", "기준일", "건수", "공간 단위", "연도 범위", "코드가 붙은 줄", "시군구를 아는 줄", "이용조건", "공개 가능 여부"]
 MUST = ["원천", "기준일", "건수", "공간 단위", "연도 범위", "코드가 붙은 줄", "이용조건", "공개 가능 여부"]
-ONE_TIME, NO_PLACE = "한 시점(연도 칸 없음)", "지역 칸 없음"
+ONE_TIME, NO_PLACE, UNREAD = "한 시점(연도 칸 없음)", "지역 칸 없음", "안 올린 표라 안 읽음"
 
 SCHOOL = re.compile(r"^(?:(?:초등|중|고등)?학교(?:명|이름|코드|명칭|ID)?|유치원(?:명|코드)?|정보공시학교코드|표준학교코드|폐교명|SCHOOL_(?:ID|NM)|SCHUL_(?:CODE|NM))$", re.I)
 UNITS = [("읍면동", re.compile(r"^(?:읍면동(?:명|코드)?|행정동(?:명|코드)?|법정동(?:명|코드)?)$")),
@@ -152,6 +152,8 @@ def portal_row(job):
             tabs.append((t.get("칸") or [], rows))
     u, y, c = look(tabs, m["자료"], places)
     closed = m["상태"] in ("정리본 없음", "정리본 일부만")
+    if closed and not y:
+        y = UNREAD
     return {"이름": m["자료"], "기관": m["제공기관"], "갈래": m["갈래"], "원천": m["원천"], "저장소": "edu-data", "폴더": "data/portal/" + m["번호"],
                 "상태": m["상태"], "수집일": m["수집일"], "기준일": m["기준일"], "건수": m["건수"], "공간 단위": u or ("사람" if closed else ""), "연도 범위": y,
                 "코드가 붙은 줄": 0 if closed and c == "" else c, "시군구를 아는 줄": known_rows(d), "이용조건": m["이용조건"], "공개 가능 여부": can_open(m["이용조건"], m["상태"])}
@@ -207,8 +209,10 @@ def culture_row(job):
 def compare(root, index):
     """후보(포털 교육 목록)마다 받았는지, 어디 있는지, 안 받았으면 왜인지."""
     state = {s["pk"]: s for s in S.load_csv(os.path.join(root, "data", "portal", "_state.csv"))}
-    have = collections.defaultdict(list)
+    have, down = collections.defaultdict(list), set()   # down: 받은 뒤에 사람 단위로 보고 내린 자료(_state.csv 에는 '성공' 으로 남음)
     for r in index:
+        if r["저장소"] == "edu-data" and r["상태"] == "정리본 없음":
+            down.add(os.path.basename(r["폴더"]))
         m = re.search(r"data\.go\.kr/data/(\d+)", r["원천"])
         if m and r["저장소"] != "edu-data":
             have[m.group(1)].append(f"{r['저장소']} {r['폴더']}")
@@ -219,6 +223,8 @@ def compare(root, index):
             day = s["수집일"]
             got = {"성공": "받음", "바깥 링크": "안 받음", "주소만": "안 받음", "표 아님": "안 받음"}.get(s["상태"], "실패" if s["상태"] == "실패" else "받았으나 안 올림")
             at, why = ("edu-data data/portal/" + c["pk"], "") if got == "받음" else ("", s["비고"] or s["상태"])
+            if got == "받음" and c["pk"] in down:
+                got, at, why = "받았으나 안 올림", "", "올리지 않음: 사람 단위 자료"
         elif c["pk"] in have:
             got, at = "문화 쪽에 있음", " · ".join(have[c["pk"]])
         elif c["이미 있음"]:
@@ -339,7 +345,7 @@ def closed_source(rows, org, src, codes):
         if "지움]" in name:   # 이름 거르기가 '○○분교장' 을 사람 이름으로 잘못 지운 줄. 어느 분교인지 알 수 없다
             BLOTTED[src] += 1
             continue
-        if not name or not y or re.search(r"대학|유치원$", name):
+        if not name or not y or re.search(r"대학|유치원$|^엑셀등록\d+번$", name):
             continue
         sido = home or SIDO.get(str(r.get("지역") or "").strip(), "")
         where = None

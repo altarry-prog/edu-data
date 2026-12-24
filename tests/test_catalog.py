@@ -115,6 +115,12 @@ class Build(unittest.TestCase):
             self.assertEqual(meta["색인"]["저장소별"], {"edu-data": 1, "culture-files": 1})   # 비공개 저장소는 싣지 않는다
             self.assertEqual({r["번호"]: r["받음 여부"] for r in K.read(os.path.join(root, "catalog/compare.csv"))}, {"1": "받음", "2": "안 받음", "3": "문화 쪽에 있음", "4": "아직", "5": "아직"})
             self.assertEqual([meta["학교표"]["학교"], meta["폐교표"]["학교"]], [1, 1])
+            put(root, "data/portal/6/meta.json", obj={**m, "번호": "6", "상태": "정리본 없음", "표": [{"칸": ["나이"], "파일": None}]})   # 사람 단위라 안 올린 표
+            row = K.portal_row((os.path.join(root, "data/portal/6/meta.json"), PLACES))
+            self.assertEqual([row[k] for k in ("공간 단위", "연도 범위", "공개 가능 여부")], ["사람", K.UNREAD, "아니오(사람 단위 자료)"])
+            row["폴더"] = "data/portal/1"
+            self.assertEqual(K.compare(root, [row])[0]["받음 여부"], "받았으나 안 올림")   # 받은 뒤에 내린 자료
+            os.remove(os.path.join(root, "data/portal/6/meta.json"))
             put(root, "data/portal/1/meta.json", obj={**m, "건수": 0})
             self.assertEqual(K.build(root, t, log=lambda *a: None)["건수가 20% 넘게 줄거나 사라진 자료"], [{"이름": "가_학교 현황", "폴더": "data/portal/1", "앞": 1, "뒤": 0}])
 
