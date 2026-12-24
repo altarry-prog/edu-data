@@ -15,12 +15,13 @@
   {
    "표": "????????(1).csv 표",
    "건수": 22836,
-   "뺀 칸": [],
+   "뺀 칸": [
+    "구연자"
+   ],
    "가린 칸": 0,
    "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-3/15070383_1.csv.gz",
    "칸": [
     "서명",
-    "구연자",
     "채록지",
     "유형",
     "텍스트"
@@ -29,12 +30,13 @@
   {
    "표": "??????.csv 표",
    "건수": 13745,
-   "뺀 칸": [],
+   "뺀 칸": [
+    "구연자"
+   ],
    "가린 칸": 0,
    "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-3/15070383_2.csv.gz",
    "칸": [
     "노래명",
-    "구연자",
     "조사지"
    ]
   },
