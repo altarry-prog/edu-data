@@ -1,0 +1,50 @@
+{
+ "자료": "전국대학별학자금대출정보표준데이터",
+ "제공기관": "공공데이터활용지원센터",
+ "번호": "15107740",
+ "갈래": "대학",
+ "원천": "https://www.data.go.kr/data/15107740/standard.do",
+ "수집일": "2026-12-24",
+ "기준일": "2026-10-07",
+ "이용조건": "공공데이터포털 표준데이터(공공누리 제1유형 원칙, 기관별 확인)",
+ "상태": "성공",
+ "건수": 1335,
+ "비고": "",
+ "표": [
+  {
+   "표": "표",
+   "건수": 1335,
+   "뺀 칸": [],
+   "가린 칸": 0,
+   "파일": "1.csv.gz",
+   "칸": [
+    "UNIV_NM",
+    "CTPV_CD",
+    "GENRLRPMT_LVNGLOAN_NOPE_CNT",
+    "EMPLYMT_RPMT_REG_LOAN_NOPE_CNT",
+    "CRTR_YMD",
+    "UNIV_SE_NM",
+    "GENRLRPMT_REGLOAN_AMT",
+    "GENRLRPMT_WHOLLOAN_NOPE_CNT",
+    "GENRLRPMT_REGLOAN_NOPE_CNT",
+    "GENRLRPMT_WHOLLOAN_AMT",
+    "CTPV_NM",
+    "EMPLYMT_RPMT_LVNG_LOAN_AMT",
+    "CRTR_SMR",
+    "EMPLYMT_RPMT_WHOLLOAN_AMT",
+    "SCHL_SE_NM",
+    "EMPLYMT_RPMT_REG_LOAN_AMT",
+    "INSTT_NM",
+    "GENRLRPMT_LVNGLOAN_AMT",
+    "STTS_SE_NM",
+    "INSTT_CODE",
+    "EMPLYMT_RPMT_WHOLLOAN_NOPE_CNT",
+    "EMPLYMT_RPMT_LVNGLOAN_NOPE_CNT",
+    "CRTR_YR",
+    "FNDN_FORM_SE_NM"
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 1335
+  }
+ ]
+}

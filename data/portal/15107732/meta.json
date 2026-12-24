@@ -1,0 +1,38 @@
+{
+ "자료": "전국대학공개강의서비스정보(KOCW)표준데이터",
+ "제공기관": "공공데이터활용지원센터",
+ "번호": "15107732",
+ "갈래": "대학",
+ "원천": "https://www.data.go.kr/data/15107732/standard.do",
+ "수집일": "2026-12-24",
+ "기준일": "2026-04-06",
+ "이용조건": "공공데이터포털 표준데이터(공공누리 제1유형 원칙, 기관별 확인)",
+ "상태": "성공",
+ "건수": 17235,
+ "비고": "",
+ "표": [
+  {
+   "표": "표",
+   "건수": 17235,
+   "뺀 칸": [],
+   "가린 칸": 0,
+   "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-2/15107732_1.csv.gz",
+   "칸": [
+    "RLS_LCTRE_NM",
+    "RLS_LCTRE_EXPLN",
+    "PVSN_UNIV_NM",
+    "INSTT_NM",
+    "REG_YMD",
+    "INSTT_CODE",
+    "LCTRE_SMR",
+    "EDU_LCLSF_NM",
+    "EDU_MCLSF_NM",
+    "CRTR_YMD",
+    "LCTRE_URL_ADDR",
+    "PROSFR_NM"
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 0
+  }
+ ]
+}

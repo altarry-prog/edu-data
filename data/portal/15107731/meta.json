@@ -1,0 +1,44 @@
+{
+ "자료": "전국대학별입학정원정보표준데이터",
+ "제공기관": "공공데이터활용지원센터",
+ "번호": "15107731",
+ "갈래": "대학",
+ "원천": "https://www.data.go.kr/data/15107731/standard.do",
+ "수집일": "2026-12-24",
+ "기준일": "2026-09-14",
+ "이용조건": "공공데이터포털 표준데이터(공공누리 제1유형 원칙, 기관별 확인)",
+ "상태": "성공",
+ "건수": 552,
+ "비고": "",
+ "표": [
+  {
+   "표": "표",
+   "건수": 552,
+   "뺀 칸": [],
+   "가린 칸": 0,
+   "파일": "1.csv.gz",
+   "칸": [
+    "CTPV_CD",
+    "EDU_AFIL_MTCLTN_CNT",
+    "MDSN_AFIL_MTCLTN_CNT",
+    "CRTR_YMD",
+    "FNDN_SE_NM",
+    "CTPV_NM",
+    "ARTAPHY_AFIL_MTCLTN_CNT",
+    "SCHL_SE_NM",
+    "INSTT_NM",
+    "MTCLTN_CNT",
+    "INSTT_CODE",
+    "ACAY_AFIL_MTCLTN_CNT",
+    "SOCTY_AFIL_MTCLTN_CNT",
+    "MAIN_BRAN_SCHL_SE_NM",
+    "SCIEN_AFIL_MTCLTN_CNT",
+    "CRTR_YR",
+    "SCHL_NM",
+    "ENGR_AFIL_MTCLTN_CNT"
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 552
+  }
+ ]
+}

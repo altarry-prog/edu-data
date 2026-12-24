@@ -1,0 +1,52 @@
+{
+ "자료": "전국대학별학과정보표준데이터",
+ "제공기관": "공공데이터활용지원센터",
+ "번호": "15107737",
+ "갈래": "대학",
+ "원천": "https://www.data.go.kr/data/15107737/standard.do",
+ "수집일": "2026-12-24",
+ "기준일": "2026-03-19",
+ "이용조건": "공공데이터포털 표준데이터(공공누리 제1유형 원칙, 기관별 확인)",
+ "상태": "성공",
+ "건수": 50000,
+ "비고": "",
+ "표": [
+  {
+   "표": "표",
+   "건수": 50000,
+   "뺀 칸": [
+    "MAIN_SUBJ_NM"
+   ],
+   "가린 칸": 0,
+   "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-7/15107737_1.csv.gz",
+   "칸": [
+    "CTPV_CD",
+    "SGG_CD",
+    "MTCLTN_FXNO_CNT",
+    "DAN_CRS_NM",
+    "GRA_CNT",
+    "SCSBJT_NM",
+    "MDFCN_YMD",
+    "SCHL_SE_NM",
+    "INSTT_NM",
+    "COLLEGE_NM",
+    "YR",
+    "LSSN_TERM",
+    "UNIV_ONESLF_AFIL_NM",
+    "SCHL_SCSBJT_PROP_NM",
+    "SCHL_NM",
+    "SGG_NM",
+    "CRTR_YMD",
+    "SCSBJT_STTS_NM",
+    "STD_CLSF_AFIL_CD",
+    "CTPV_NM",
+    "SCSBJT_CD_NM",
+    "RELAT_CR_NM",
+    "INSTT_CODE",
+    "DEG_CRSE_CRS_NM"
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 50000
+  }
+ ]
+}
