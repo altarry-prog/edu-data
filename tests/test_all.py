@@ -109,6 +109,18 @@ class Clean(unittest.TestCase):
                        ("유구초등학교 이순분교장, 홍길동 교사", "내용"), ("이순분 교장", "학교명"), ("홍길동교장", "학교명"), ("홍길동 교사 부임", "제목")):
             self.assertIn("[이름 지움]", clean.scrub_names(v, col), v)
 
+    def test_names_in_brackets_of_listed_column(self):
+        """업무 내용에 담당자 이름을 괄호로 적은 표: 괄호 속 이름과, 같은 이름이 글 다른 곳에 나온 것을 지운다. 학교 줄임말과 흔한 말은 둔다."""
+        rows = [{"업무내용": "서류 수합(홍길동)"}, {"업무내용": "점검(하남중, 방과후) 홍길동 주무관이 감. 홍길동전 읽기"}, {"업무내용": "협의(김철수, 이영희)"}]
+        got = [r["업무내용"] for r in clean.clean(rows, "15174146", "주간계획")[0]]
+        self.assertEqual(got, ["서류 수합([이름 지움])", "점검(하남중, 방과후) [이름 지움] 주무관이 감. 홍길동전 읽기", "협의([이름 지움], [이름 지움])"])
+        self.assertEqual(clean.clean(rows, "1", "주간계획")[0][0]["업무내용"], "서류 수합(홍길동)")   # 적어 둔 표만
+
+    def test_new_name_columns(self):
+        rows = [{"학교명": "가초", "교사명": "홍길동", "작성이름": "홍길동", "관리자아이디": "홍길동", "대학장": "홍길동"}]
+        self.assertEqual(clean.clean(rows, "1", "현황")[0], [{"학교명": "가초"}])
+        self.assertNotIn("홍길동", clean.scrub_names("제3대 홍길동교장선생님 취임") + clean.scrub_names("[홍길동주무관님]"))
+
     def test_listed_tables_stay_out(self):
         """팀장이 공개에서 빼기로 한 표(catalog/personal_private.json)는 칸이 멀쩡해 보여도 올리지 않는다."""
         for pk in ("15144823", "15082070", "15082071"):
@@ -438,6 +450,24 @@ class World(unittest.TestCase):
         self.assertNotIn("李 大 同", t)
         self.assertIn("國立臺灣大學", t)
         self.assertIn("高雄市", t)
+
+    def test_phone_in_taiwan_tax_id(self):
+        """대만 급식 재료 공급자 칸: 사업자번호 자리에 적힌 전화만 지운다."""
+        b = "學校,食材供應商統編,學校總機\n甲,18010775,02-1234-5678\n乙,0912-345-678,1\n丙,06-1234567,1\n".encode()
+        z, _, gone, _ = world.tidy(b, ",", True, world.CHINESE["taiwan"])
+        self.assertEqual(gzip.decompress(z).decode().split(), ["學校,食材供應商統編", "甲,18010775", "乙,[전화", "지움]", "丙,[전화", "지움]"])
+        self.assertEqual(gone, ["學校總機"])
+
+    def test_paged_list_is_ordered_and_unique(self):
+        """프랑스 목록: 순서를 정해 부르고, 쪽이 겹쳐 두 번 온 것은 한 번만 적는다."""
+        seen = []
+
+        def http(u, **_):
+            seen.append(u)
+            return json.dumps({"total_count": 150, "results": [{"dataset_id": f"d{i}"} for i in (range(100) if "offset=0" in u else range(90, 140))]}).encode()
+        got = [x["id"] for x in world.ods("https://x")(http)]
+        self.assertEqual((len(got), len(set(got))), (140, 140))
+        self.assertTrue(all("order_by=dataset_id" in u for u in seen))
 
     def test_travel_rows_lose_staff_name(self):
         z = world.tidy(b"Name,Destination,Reason for travel\nA B,Seoul,x\n")[0]

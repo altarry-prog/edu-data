@@ -5,7 +5,7 @@
 - 묶은 크기가 1MB 를 넘는 표는 이 저장소의 Release `world-<원천>` 에 두고, catalog.csv '자리' 칸에 주소를 적는다(저장소가 커지지 않게).
 - 연락처, 좌표, 사람 이름 칸은 뺀다. 학교 단위 자료가 섞인 원천(기관=True)은 학생 수 10명 미만도 가린다.
 - 원천끼리는 함께, 한 원천 안에서는 하나씩 쉬어 가며 받는다. 표 하나, 원천 하나가 실패해도 나머지는 끝까지 간다.
-- 이어받기: 원천 갱신일이 같으면 다시 받지 않는다. 실패는 7일 뒤 다시.
+- 이어받기: 원천 갱신일이 같으면 다시 받지 않는다. 실패는 7일 뒤 다시(원천이 아니라 Release 에 못 올린 것은 다음 실행에 바로).
 사용: python3 collectors/world.py [--only uis,oecd] [--minutes 80] [--max 0]
 """
 import argparse
@@ -44,7 +44,7 @@ DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|\bfax\b|e-?mail|courriel|latitude
                   r"pr[ée]nom|^nom$|^nom_(?:de_famille|naissance|usage)|nom_pr[ée]|first_?name|last_?name|surname|full_?name|orcid|idref|auteur|laur[ée]at|"
                   r"charg[ée]_de|voornaam|achternaam|校長|校长|負責人|聯絡|電話|傳真|經度|緯度|supervisor|chairman|"
                   r"(?<![a-z])phone|faxnumm|^mail(?:_|$)|_mail$|传真|电话|联络|联系(?:人|电话)|负责人|经度|纬度|姓名|主持人|供應商名稱|^latlng$|^long$|"
-                  r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$|officer\s*/\s*member|作者$|得獎者|獲獎者|受獎人|指導(?:教師|老師)$|開課老師|教師名稱|董事長", re.I)
+                  r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$|officer\s*/\s*member|作者$|得獎者|獲獎者|受獎人|指導(?:教師|老師)$|開課老師|教師名稱|董事長|總機|手機|^equip_prop_nom$", re.I)
 FAMILY = re.compile(r"^(?:father|mother|p[èe]re|m[èe]re|vader|moeder|父親|母親)(?:['_ ]?s?[_ ]?name)?$", re.I)   # 부모 이름 칸이 있으면 사람마다 한 줄인 자료
 # 칸 이름이 그냥 name 이어도 값이 사람 이름 꼴이면 뺀다: 'Mr. PANG Chor-fu', 'Abbott, Arthur', 'HO Yin-ping', 'Nelly DUPONT'
 PERSON = re.compile(r"^(?:(?:The )?(?:Hon|Dr|Mr|Mrs|Ms|Miss|Prof|Professor|Rev|Sir|Mme|Mlle)\b\.? ?\S+.{0,40}|[A-Z][A-Za-z'-]+, (?:[A-Z][a-z]+|[A-Z]\.?)(?: [A-Z][a-z.]*)*(?:\|.*)?|"
@@ -57,6 +57,8 @@ KID_NOT = re.compile(r"taux|pour_?cent|percent|rate|ratio|pct|code|year|ann[ée]
 # 성씨 한 자와 이름 한두 자. 高雄市, 高中職 같은 지명과 학교급은 끝 글자로 가른다
 ZH_NAME = re.compile(r"[陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴][\u4e00-\u9fff○Ｏ*]{1,2}(?<![市縣區鄉鎮校部會院所系科班職中小學社館處局府園])")
 AT_LEAST = 8
+TAX_ID = re.compile(r"統編|統一編號")   # 대만 급식 재료 공급자의 사업자번호 칸에 전화를 적어 둔 줄이 있다(휴대전화 포함)
+ZH_PHONE = re.compile(r"\s*(?:0\d{1,3}[-() ]\d{3,4}-?\d{3,4}(?:#\d+)?|09\d{2}-?\d{3}-?\d{3})\s*")
 
 
 class Skip(Exception):
@@ -233,13 +235,16 @@ def statcan(http):
 
 def ods(base, skip=r"agenda|annuaire-des-agents|personnel-de-direction|paris-?20?24|laur[ée]at|prix-"):
     def make(http):
-        out, off, total = [], 0, 1
+        out, off, total, seen = [], 0, 1, set()
         while off < total:
-            d = js(f"{base}/api/explore/v2.1/catalog/datasets?limit=100&offset={off}", http)
+            d = js(f"{base}/api/explore/v2.1/catalog/datasets?limit=100&offset={off}&order_by=dataset_id", http)   # 순서를 안 정하면 쪽마다 섞여 같은 것이 두 번 오고 다른 것이 빠진다
             total, off = d["total_count"], off + 100
             for x in d["results"]:
                 m = (x.get("metas") or {}).get("default") or {}
                 i = x["dataset_id"]
+                if i in seen:
+                    continue
+                seen.add(i)
 
                 def load(i=i, n=m.get("records_count") or 0):
                     if n > 400000:
@@ -484,6 +489,7 @@ def tidy(b, sep=",", org=False, alt=()):
     if any(re.search(r"reason for travel", c, re.I) for c in cols):   # 직원 출장 내역: 줄마다 직원 이름
         keep = [i for i in keep if cols[i].strip().lower() != "name"]
     who = {n for n, i in enumerate(keep) if i in zh_people(cols, first)} if alt else set()
+    tax = [n for n, i in enumerate(keep) if alt and TAX_ID.search(cols[i])]
     kid = [n for n, i in enumerate(keep) if org and KID.search(cols[i]) and not KID_NOT.search(cols[i])]
     out, lines, hid = io.BytesIO(), 0, 0
     with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9 if len(b) < 5e7 else 6) as g, io.TextIOWrapper(g, encoding="utf-8", newline="") as t:
@@ -496,6 +502,9 @@ def tidy(b, sep=",", org=False, alt=()):
             for n in who:
                 if ZH_NAME.fullmatch(re.sub(r"\s+", "", r[n])):
                     r[n] = clean.personal.GONE
+            for n in tax:
+                if ZH_PHONE.fullmatch(r[n]):
+                    r[n] = "[전화 지움]"
             if kid:
                 num = {n: clean.number(r[n]) for n in kid}
                 low = [n for n, v in num.items() if v and v < 10]
@@ -556,7 +565,7 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             except Exception as e:  # noqa: BLE001  다음 실행에 다시
                 log(f"[{name}] 못 옮김 {x['id'][:40]} {str(e)[:80]}")
         size += int(r["크기"] or 0) if r["상태"] == "성공" and r["자리"] == "본문" else 0
-        recent = r["수집일"] and (dt.date.fromisoformat(today) - dt.date.fromisoformat(r["수집일"])).days < RETRY_DAYS
+        recent = r["수집일"] and "Release 못" not in r["비고"] and (dt.date.fromisoformat(today) - dt.date.fromisoformat(r["수집일"])).days < RETRY_DAYS
         if (same and r["상태"] == "성공" and (os.path.exists(f) or r["자리"].startswith("http"))) or (same and r["상태"] == "목록만") or (same and r["상태"] == "실패" and recent):
             continue
         if note or (max_n and done >= max_n):

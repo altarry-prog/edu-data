@@ -24,3 +24,5 @@ https://www.elis.go.kr/
 https://www.prism.go.kr/
 https://www.lofin365.go.kr/
 https://www.schoolzone.emac.kr/
+https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets?limit=2&order_by=dataset_id&select=dataset_id
+https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets?limit=2&order_by=dataset_id&select=dataset_id

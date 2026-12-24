@@ -1,4 +1,4 @@
-# 가져온 곳: gov-lib-data collectors/personal.py (같은 소유자, 2026-12-23 판). 사람 이름과 개인 줄을 거르는 규칙을 그대로 쓴다.
+# 가져온 곳: gov-lib-data collectors/personal.py (같은 소유자, 2026-12-23 판). 사람 이름과 개인 줄을 거르는 규칙을 쓰고, 2026-12-24 에 '괄호 속 이름 지울 칸' 을 더했다.
 """개인정보 거르기(2026-12-23 사용자 결정: 개인정보는 비공개 자료에만 두고 공개 저장소에는 두지 않는다).
 
 culture_api 의 칸 이름 규칙(연락처·사람 이름)만으로는 새는 것이 있어 셋을 더한다.
@@ -21,7 +21,7 @@ COLS = re.compile(
     r"^(?:"
     r"대표(?:자|명|이름|자명)?|소유(?:자|권자)(?:명)?|보유자(?:명)?|담당자(?:명)?|강사(?:명)?|성명|지도자(?:명|이름)?|(?:심사|운영|자문)?위원(?:명|이름)|(?:문화관광)?해설사(?:이름)?|"
     r"기증자명|기증인(?:명)?|예약자(?:명)?|요청자(?:명)?|신청인(?:명)?|신청팀|사용자(?:명|이름)|수강(?:생|자)(?:명)?|참가자명|회원(?:명|이름)|"
-    r"건축주(?:명)?|교수(?:명)?|센터장(?:명)?|(?:개인정보(?:관리|보호)?)?책임자(?:명)?|자원관리자(?:명)?|연구자(?:명)?|"
+    r"건축주(?:명)?|교수(?:명)?|교사명|작성이름|관리자아이디|센터장(?:명)?|(?:개인정보(?:관리|보호)?)?책임자(?:명)?|자원관리자(?:명)?|연구자(?:명)?|"
     r"주지(?:명|스님|스님명)?|법명|권리주체명|중도매인(?:명)?|최종수정자(?:명)?|"
     r"(?:유저|사용자|회원|고객|이용자|신청자|예약자|작성자|요청자)아이디|(?:회원|이용자|고객|가상고객|수첩|예약자)번호|"
     r"(?:수정자|수정지|확정|(?:입소|퇴소)?승인자)아이디|(?:최종|최초)?(?:수정자|등록자)ID|(?:최초)?처리직원번호|"
@@ -95,6 +95,35 @@ def hide_in_title(v):
     return _IN_TEXT.sub(lambda m: m[0] if _WORD_END.search(m[0]) or _NOT_NAME.search(m[0]) else GONE, str(v)) if v else v
 
 
+# 괄호 안에 흔한 말 가운데 성씨로 시작하는 세 글자. 이름으로 보지 않는다
+_PAREN_WORD = re.compile(r"공익형|공공형|공산품|장애인|신입생|이론편|이해편|전통주|하반기|인문학|마케팅|배송업|임가공|조각장|문화재|성희롱|성폭력|반복문|조건문|공문서|조리사|"
+                         r"오미자|구기자|왕대추|손뜨개|이러닝|유튜브|서비스|정보화|전공자|전문가|지원금|신청서|고위직|고위급|방과후|기록물|기록관|원어민|전문직|공사립|국공립|권역별|배수로|소규모|공무원|기간제|"
+                         r"이야기|기업가|마인드|인터넷|우울증|신메뉴|제조업|마카롱|남부권|하우징|고구마|한국의|"
+                         r"전기관|기관장|성교육|노트북|공작물|공연장|전교생|위센터|위원장|장학금|기여금|양궁장|이메일|전년도|국장님|서부권|전라권|마감일|금요일|신호등|기본급|기본형|강사비|모바일|국가직|추가분|현장편|"
+                         r"(?:조선|고려|연세|남부|서울|전남|전북|한남)대|변경후|최종값|장호원|송정서|남부서|금정구|"
+                         r"(?:우산|금호|소촌|주월|신창|유촌|신가|진월|도산|송정|신촌|노대|장덕|백운|방림|마륵|소태|금촌|김포)동|.{2}[초중고반]")   # '하남중' 같은 학교 줄임말도 이름이 아니다
+_PAREN = re.compile(r"[(（]([^()（）]{2,40})[)）]")
+
+
+def paren_names(values):
+    """괄호 안이 사람 이름뿐인 것('(홍길동)', '(홍길동, 김철수)')에 나온 이름들."""
+    out = set()
+    for v in values:
+        for m in _PAREN.finditer(str(v or "")):
+            w = [x for x in re.split(r"[\s,/·:]+", m[1]) if x]
+            if w and all(is_name(x) and not _PAREN_WORD.fullmatch(x) for x in w):
+                out.update(w)
+    return out
+
+
+def hide_known(v, names):
+    """그 칸의 괄호에서 찾은 이름을 글 어디에 있든 지운다. 더 긴 낱말의 한 토막은 두고, 뒤에 직책이나 조사가 붙은 것은 지운다."""
+    if not v or not names:
+        return v
+    return re.sub(r"(?<![가-힣])([가-힣]{3})(?=$|[^가-힣]|(?:님|선생|장학사|장학관|주무관|팀장|과장|교장|교감|교사|강사|씨|이|가|은|는|을|를|의|와|과)(?![가-힣]))",
+                  lambda m: GONE if m[1] in names else m[0], str(v))
+
+
 def split_mixed(rows):
     """MAYBE 칸을 둘로 나눈다: (사람 이름이 많아 칸째 뺄 것, 이름 낱말만 지울 것)."""
     cols = []
@@ -139,7 +168,7 @@ def rules(section, key, path=None):
             _cache[path] = {}
     r = ((_cache[path].get("자료") or {}).get(section) or {}).get(str(key)) or {}
     return {"통째": r.get("통째로 비공개", ""), "뺄 칸": r.get("뺄 칸", []), "이름만": r.get("이름만 지울 칸", []),
-            "제목": r.get("제목 속 이름 지울 칸", []), "번호": r.get("휴대전화 지울 칸", []), "사람 표 아님": bool(r.get("사람 표 아님"))}
+            "제목": r.get("제목 속 이름 지울 칸", []), "번호": r.get("휴대전화 지울 칸", []), "괄호": r.get("괄호 속 이름 지울 칸", []), "사람 표 아님": bool(r.get("사람 표 아님"))}
 
 
 def whole_reason(section, key, cols, path=None):
@@ -151,7 +180,7 @@ def whole_reason(section, key, cols, path=None):
 def worth_reading(section, key, cols, path=None):
     """표를 열어 볼 까닭이 있는가(칸 이름과 자료별 규칙만으로)."""
     r = rules(section, key, path)
-    listed = {norm(c) for k in ("뺄 칸", "이름만", "제목", "번호") for c in r[k]}
+    listed = {norm(c) for k in ("뺄 칸", "이름만", "제목", "번호", "괄호") for c in r[k]}
     return any(norm(c) in listed or is_person_col(c) or MAYBE.search(norm(c)) for c in cols)
 
 
@@ -162,18 +191,21 @@ def apply(section, key, rows, path=None):
     if why:
         return [], cols, why
     r = rules(section, key, path)
-    want, only, title, phone = ({norm(c) for c in r[k]} for k in ("뺄 칸", "이름만", "제목", "번호"))
+    want, only, title, phone, paren = ({norm(c) for c in r[k]} for k in ("뺄 칸", "이름만", "제목", "번호", "괄호"))
     auto_drop, auto_mask = split_mixed(rows)
     drop = {c for c in cols if norm(c) in want or ((is_person_col(c) or c in auto_drop) and norm(c) not in only)}
     mask = {c for c in cols if c not in drop and (norm(c) in only or c in auto_mask)}
     text = {c for c in cols if c not in drop and norm(c) in title}
     tel = {c for c in cols if c not in drop and norm(c) in phone}
-    if not (drop or mask or text or tel):
+    known = {c: paren_names(x.get(c) for x in rows) for c in cols if c not in drop and norm(c) in paren}
+    if not (drop or mask or text or tel or known):
         return rows, [], ""
 
     def fix(k, v):
         if k in tel and v:
             v = _MOBILE.sub("[전화 지움]", str(v))
+        if k in known:
+            v = hide_known(v, known[k])
         return hide_names(v) if k in mask else hide_in_title(v) if k in text else v
     return [{k: fix(k, v) for k, v in x.items() if k not in drop} for x in rows], [c for c in cols if c in drop], ""
 
