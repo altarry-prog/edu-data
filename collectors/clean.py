@@ -30,7 +30,8 @@ SURE = re.compile(rf"(?:{_KID}).*(?:수|인원|명|자|생|아|계|남|여)(?:\(
 GENERIC = re.compile(r"^(?:남|여|남자|여자|계|합계|총계|소계|전체|인원|인원수|총인원|명수|현원|지원건수|정원[내외]_?변동)(?:\(명\))?$|^(?:만\s*)?\d\s*(?:학년|세)|"
                      r"_(?:남|여|계)$|(?:학생|장애)$|(?:참여|현재|재실)\s*인원(?:\s*계)?$")
 NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|(?<!지원)건수|개소|면적|금액|비용|단가|예산|비율|율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원(?![내외]_?변동)|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|수용")
-CTX = re.compile(rf"{_KID}|학년|학급")
+CTX = re.compile(rf"{_KID}|학년|학급|대학\(원\)생|장학[금생]|장학사업")
+AID = re.compile(r"(?:대출|수혜|누적관리)인원수?(?:\(명\))?$|지원인원\(건수\)$")   # 장학금과 학자금 대출을 받은 학생 수. 입시의 지원 인원은 아니다
 VALUE = re.compile(r"^(?:값|수|수치|수치값|데이터|데이터값|통계값|인원|인원수|명|data|value)(?:\(명\))?$", re.I)
 KID_ITEM = re.compile(r"(?:학생|원아|유아|아동|재학생|졸업|입학|학업중단).*(?:수|인원|자|생)|^(?:학생|원아)$")
 TOTAL = re.compile(r"^\s*(?:합\s*계|총\s*계|소\s*계|계|전\s*체)\s*$")
@@ -106,7 +107,7 @@ def count_cols(cols, name=""):
     out = []
     for c in cols:
         k = re.sub(r"_\d+$", "", re.sub(r"\s+", "", str(c)))   # 같은 이름이 되풀이되면 뒤에 _2 가 붙는다
-        if not NOT.search(str(c)) and (SURE.search(k) or (ctx and GENERIC.search(k))):
+        if ctx and AID.search(k) or not NOT.search(str(c)) and (SURE.search(k) or (ctx and GENERIC.search(k))):
             out.append(c)
     return out
 
@@ -166,6 +167,10 @@ def people_table(cols, name=""):
     if has(r"^생년월일|^고유식별번호|^응답자(?:번호|ID|아이디)|^학생(?:ID|아이디|번호)$"):
         return True
     if sum(bool(re.match(r"(?:s?q|문|문항)_?\d", x, re.I)) for x in c) >= 5:
+        return True
+    if sum(bool(re.match(r"\s*\d+(?:-\d+)+\s+[가-힣]", str(x))) for x in cols) >= 5 and has(r"^성별$"):   # '1-4 집에 함께 …' 꼴 설문
+        return True
+    if has(r"^참여자정보순번$|비식별아이디$|^예약자식별자$|^(?:아동|유아|보호자|보육교사)_?성별$") or (has(r"^성별$") and has(r"^지원당시나이$")):
         return True
     if any(_COUNT.search(x) for x in c):
         return False

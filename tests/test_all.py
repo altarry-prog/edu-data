@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "collectors"))
 import catalog  # noqa: E402
 import clean  # noqa: E402
 import fetch  # noqa: E402
+import personal  # noqa: E402
 import portal_files as pf  # noqa: E402
 import reclean  # noqa: E402
 import release  # noqa: E402
@@ -125,6 +126,26 @@ class Clean(unittest.TestCase):
         """팀장이 공개에서 빼기로 한 표(catalog/personal_private.json)는 칸이 멀쩡해 보여도 올리지 않는다."""
         for pk in ("15144823", "15082070", "15082071"):
             self.assertTrue(clean.clean([{"설문번호": "1"}], pk, "설문")[3])
+
+    def test_one_person_rows_found_2026_12_25(self):
+        """학생 설문, 입학 지원자, 비식별 아이디, 아동 조사처럼 이름 없이 한 줄이 한 사람인 표는 통째로 내린다. 집계표와 합성데이터는 둔다."""
+        ask = ["참여일시", "학교", "학년", "성별", "1-4 집에 함께 살고 있는 인원은 몇 명입니까", "1-5 할머니와 함께 살고있나요", "2-3 학교로 갈 때", "2-4 위험은", "2-5-1 가는 길에", "2-5-2 위험요소기타"]
+        for cols in (ask, ["설문명", "사용자비식별아이디", "설문응답"], ["지원당시나이", "성별", "학력"], ["아동_성별", "아동_키", "가구원 수"], ["참여자 정보 순번", "학년", "성별"]):
+            self.assertTrue(clean.people_table(cols, "조사"), cols)
+            self.assertTrue(clean.clean([dict.fromkeys(cols, "1")], "1", "조사")[3])
+            self.assertFalse(clean.clean([dict.fromkeys(cols, "1")], "1", "조사_합성데이터")[3])
+        for cols in (["학교", "성별", "1-5인미만", "6-50인미만", "51-100인미만", "101-300인미만", "301-1000명미만"], ["학교명", "성별", "학생수"]):
+            self.assertFalse(clean.people_table(cols, "현황"), cols)
+
+    def test_scholarship_headcount_masked(self):
+        self.assertEqual(clean.mask_small([{"대학": "가", "대출인원수": "5", "대출금액": "9"}], "농촌출신대학(원)생 학자금대출")[0][0], {"대학": "가", "대출인원수": "<10", "대출금액": "9"})
+        self.assertEqual(clean.mask_small([{"1학기 지원인원(건수)": "3"}], "취업연계 장학금 지원 현황")[0][0], {"1학기 지원인원(건수)": "<10"})
+        self.assertEqual(clean.mask_small([{"지원인원": "3"}], "신입생 입시")[0][0], {"지원인원": "3"})   # 입시 지원자 수는 재학생 수가 아니다
+
+    def test_names_in_brackets_with_title(self):
+        got = personal.paren_names(["교육(강사명: 홍길동)", "코칭(김철수대표)", "과정(기본편)", "교육(위반자)"])
+        self.assertEqual(got, {"홍길동", "김철수"})
+        self.assertEqual(personal.hide_known("코칭_김철수 대표, 김철수대표", got), "코칭_[이름 지움] 대표, [이름 지움]대표")
 
     def test_mask_low_and_partner(self):
         out, n = clean.mask_small([{"학교명": "가초", "남학생수": "40", "여학생수": "5", "학생수": "45", "학급수": "3"}])
