@@ -1,10 +1,12 @@
 {
  "자료": "뉴질랜드 정부 공개 자료 가운데 교육",
  "원천": "https://catalogue.data.govt.nz",
- "수집일": "2026-12-23",
+ "수집일": "2026-12-24",
  "기준일": "표마다 갱신일(catalog.csv)",
  "이용조건": "자료마다 catalog.csv",
  "상태": "접속 안 됨",
  "건수": 0,
+ "목록": 0,
+ "상태별": {},
  "비고": "목록 못 받음: JSONDecodeError: Expecting value: line 1 column 1 (char 0)"
 }
