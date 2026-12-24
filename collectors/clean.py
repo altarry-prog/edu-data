@@ -46,6 +46,34 @@ _ROLE = r"교장|교감|원장|원감|이사장|설립자|교육장|교육감|�
 ROLE_NAME = re.compile(rf"(?P<a>(?:{_ROLE})(?:\s*[:：(]\s*|\s+))(?P<n>[가-힣]{{3}})(?![가-힣])|(?<![가-힣])(?P<m>[가-힣]{{3}})(?P<b>\s*[(]?\s*(?:{_ROLE})(?![가-힣]))")
 MOVE = re.compile(r"취임|부임|이임|퇴임|정년|승진|전보|발령|(?:초대|제?\s*\d+\s*대).{0,12}(?:교장|원장|이사장|관장)")
 NOT_NAME = re.compile(r"선생님|선생의|(?:으로|에게|에서|부터|까지|이다|하는|하기|연수|대상|모집|안내|과정|교육|문의|추천|연락|회의|공모|협의|직무|신규|학교|학년)$|^(?:전문|담임|보건|상담|영양|사서|초등|중등|유아|기간|시간|외부|내부|원어|방과|학부|현직|신임|주임)")
+# 끊어 읽기가 틀린 것: '고등학교장' 은 '고등학' + '교장' 이 아니고 '한국불교사' 는 '한국불' + '교사' 가 아니다. '정보화교육장' 은 자리 이름이다
+WRONG_CUT = re.compile(r"고등학|국민학|소속학|우리학|(?:한국|조선)[불유선외종]|정치외|정보화")
+_LEAVE = r"취임|부임|이임|퇴임|정년|승진|전보|발령|퇴직"
+SCHOOL_COL = re.compile(r"학교\s*명|폐교\s*명|기관\s*명|주소|소재지|SCHUL|ROAD_?NM|ADDR", re.I)
+BRANCH_AFTER = re.compile(r"\s*(?:\d+\s*학급|학급|본교|병설|개교|인가|설립|설치|신설|폐교|폐지|통합|통폐합|편입|편성|승격|격하|분리|학생|학교급식|운동장|화장실|포함|방과후|입학|\S{2,4}(?:국민|초등)학교로)")
+BUILDING = re.compile(r"\s*\(?(?:신축|증축|증개축|개축|철거|설치|리모델링|대수선|개보수|\d\s*동)")
+
+
+def not_person(v, m, col=""):
+    """이름 꼴 세 글자가 뒤의 직책과 이어져 다른 낱말이 되는가: '송정분교장'(분교), '고등학교장', '○○초 교사 신축'(건물).
+    '이순분교장 취임' 처럼 사람일 수 있으면 이름으로 본다(애매하면 지운다)."""
+    w, b, after = m["m"], m["b"], v[m.end():m.end() + 15]
+    if not w:
+        return False
+    if b.strip(" (") == "교사" and BUILDING.match(after):
+        return True
+    if b[0] in " (\n\r\t":
+        return False
+    if WRONG_CUT.fullmatch(w):
+        return True
+    if not w.endswith("분") or b != "교장":
+        return False
+    before = v[max(0, m.start() - 15):m.start()]
+    if re.search(r"(?:초대|\d\s*대|교장|교감)\s*$", before) or re.match(rf"[\s(]*(?:선생|님|{_LEAVE})", after) or re.match(rf"\([^)]*\)\s*(?:{_LEAVE})", after):
+        return False
+    return bool(SCHOOL_COL.search(str(col)) or BRANCH_AFTER.match(after) or re.search(r"(?:(?:국민|초등)학교[\s(\[]*|(?<![가-힣])구\)?\s*)$", before) and not re.match(r"\s*,", after))
+
+
 TITLE = re.compile(r"도서명|책\s*제목|서명|저작|작품|자료명")
 
 
@@ -59,7 +87,7 @@ def scrub_names(v, col=""):
 
     def sub(m):
         w = m["n"] or m["m"]
-        return (m["a"] or "") + personal.GONE + (m["b"] or "") if hit(w) else m[0]
+        return (m["a"] or "") + personal.GONE + (m["b"] or "") if hit(w) and not not_person(v, m, col) else m[0]
     return ROLE_NAME.sub(sub, v)
 
 

@@ -51,7 +51,9 @@ class Rules(unittest.TestCase):
         self.assertEqual(K.look([(["구분", "값"], [{"구분": "부천시"}, {"구분": "동구"}, {"구분": "합계"}])], "가", PLACES)[0], "시군구")
         self.assertEqual(K.look([(["시군구코드", "2019년", "2022년"], [{"시군구코드": "41190"}, {"시군구코드": ""}])], "가", PLACES), ("시군구", "2019~2022", 1))
         self.assertEqual(K.look([(["제목"], [{"제목": "x"}])], "가", PLACES), (K.NO_PLACE, K.ONE_TIME, 0))
-        self.assertEqual(K.look([(["학교코드", "연도"], None)], "가", PLACES), ("학교", "", ""))   # Release 표는 모름으로 둔다
+        self.assertEqual(K.look([(["학교코드", "연도"], None)], "가", PLACES), ("학교", "", ""))   # 적힌 값이 없는 Release 표는 모름으로 둔다
+        noted = {"연도 범위": "2019~2024", "코드가 붙은 줄": 3}
+        self.assertEqual(K.look([(["학교코드", "연도"], noted), (["연도"], [{"연도": "2025"}])], "가", PLACES), ("학교", "2019~2025", 3))
         self.assertEqual(K.look([(["학교명"], None)], "대학 현황", PLACES)[0], "대학")
 
     def test_locate(self):

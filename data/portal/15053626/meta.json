@@ -68,7 +68,9 @@
     "register_date",
     "modifier",
     "modify_date"
-   ]
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 0
   }
  ],
  "원본 sha256": "c7f681fdd224ca85a807662bc83bdd3b61948526d3064070af1fede0a6239709"
