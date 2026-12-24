@@ -70,6 +70,13 @@ class Clean(unittest.TestCase):
         row = dict.fromkeys(["학교명", "수정ID", "승인자ID", "최초등록아이디", "아이피", "아이피주소", "차량번호", "시설ID", "글번호"], "1")
         self.assertEqual(list(clean.clean([row], "1", "학교 현황")[0][0]), ["학교명", "시설ID", "글번호"])
 
+    def test_transfer_and_headcount_cells(self):
+        out, n = clean.mask_small([{"이전학교": "가중", "성별": "남자", "지원건수": "1"}], "중학교 전입학 지원 현황")
+        self.assertEqual((out[0]["지원건수"], n), ("<10", 1))
+        self.assertEqual(clean.mask_small([{"학교명": "가중", "학년": "1", "현원": "7", "정원": "8"}], "")[0][0], {"학교명": "가중", "학년": "1", "현원": "<10", "정원": "8"})
+        self.assertTrue(clean.people_table(["성별", "국적명", "체류자격", "학교명"], "유학생관리정보"))
+        self.assertFalse(clean.people_table(["성별", "국적", "유학생수"], "유학생 현황"))
+
     def test_people_tables(self):
         for cols, name in ((["학년도", "학교ID", "성별", "생년월일", "키"], "건강검사"), (["학년", "성별", "키"], "검사"), (["지역", "gen"] + [f"q{i}" for i in range(6)], "진로교육 현황"),
                            (["시도명", "직종", "근무연수"], "실태조사")):
@@ -427,7 +434,7 @@ class Reclean(unittest.TestCase):
     def test_all(self):
         def gz(t):
             return gzip.compress(t.encode("utf-8-sig"), mtime=0)
-        far = {"https://r/download/portal-2/2_1.csv.gz": gz("학교명,총장\n가대,홍길동\n"), "https://r/download/world-taiwan/t.csv.gz": gzip.compress("年度,得獎者\n1,王小明\n".encode())}
+        far = {"https://r/download/portal-2/2_1.csv.gz": gz("학교명,총장\n가대,홍길동\n"), "https://r/download/world-taiwan/t.csv.gz": "年度,得獎者\n1,王小明\n".encode()}   # world.get 은 압축을 풀어서 준다
         put = {}
 
         def http(u):
