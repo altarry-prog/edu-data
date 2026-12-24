@@ -99,6 +99,21 @@ class Clean(unittest.TestCase):
             self.assertEqual(clean.scrub_names(v), v)
         self.assertEqual(clean.scrub_names("강사 홍길동", "도서명"), "강사 홍길동")
 
+    def test_branch_school_is_not_a_person(self):
+        """2026-12-24: '송정분교장' 이 '[이름 지움]교장' 이 되어 폐교 이름을 못 썼다. 사람일 수 있는 것은 그대로 지운다."""
+        for v, col in (("옥계초 송정분교장", "학교명"), ("길 1(구산면,구산초등학교 송정분교장)", "ROAD_NM_AD"), ("유구초등학교 송정분교장 개교", "연혁"), ("안일초 송정분교장 운동장 볼라드 구입", "건명"),
+                       ("조안분교장 4학급, 송촌분교장 2학급 편성", "연혁"), ("대상 : 구 송정분교장", "내용"), ("관내 고등학교장 추천", "자격"), ("한국불교사 연구", "제목"),
+                       ("구청 3층 정보화교육장", "교육장소"), ("(가칭)신월초 교사 신축공사", "공사명")):
+            self.assertEqual(clean.scrub_names(v, col), v)
+        for v, col in (("제22대 이순분교장 부임", "연혁"), ("초대 이순분교장", "학교명"), ("이순분교장(광주서초) 퇴임기념", "제목"), ("국원고등학교 이순분교장, 서훈", "제목"), ("이순분교장", "검색어"),
+                       ("유구초등학교 이순분교장, 홍길동 교사", "내용"), ("이순분 교장", "학교명"), ("홍길동교장", "학교명"), ("홍길동 교사 부임", "제목")):
+            self.assertIn("[이름 지움]", clean.scrub_names(v, col), v)
+
+    def test_listed_tables_stay_out(self):
+        """팀장이 공개에서 빼기로 한 표(catalog/personal_private.json)는 칸이 멀쩡해 보여도 올리지 않는다."""
+        for pk in ("15144823", "15082070", "15082071"):
+            self.assertTrue(clean.clean([{"설문번호": "1"}], pk, "설문")[3])
+
     def test_mask_low_and_partner(self):
         out, n = clean.mask_small([{"학교명": "가초", "남학생수": "40", "여학생수": "5", "학생수": "45", "학급수": "3"}])
         self.assertEqual(out[0], {"학교명": "가초", "남학생수": "가림", "여학생수": "<10", "학생수": "45", "학급수": "3"})
@@ -228,6 +243,26 @@ class Files(unittest.TestCase):
         self.assertEqual(self.go(web(ok))["이번에 본 것"], 0)
         self.assertEqual(self.go(web(ok), today="2026-12-31")["이번에 본 것"], 1)
         self.assertEqual(self.states()["2"], "성공")
+
+    def test_meta_has_years_and_codes(self):
+        self.cat("1")
+        self.go(web({"1": "학교명,학년도,시군구코드\n가초,2021,41190\n나초,2023,\n".encode()}))
+        with open(os.path.join(self.d, "data/portal/1/meta.json"), encoding="utf-8") as f:
+            t = json.load(f)["표"][0]
+        self.assertEqual((t["연도 범위"], t["코드가 붙은 줄"]), ("2021~2023", 1))
+
+    def test_fetch_again_once_and_first(self):
+        """'다시 받기' 에 적은 것은 새것보다 먼저 한 번만 다시 받는다. 실패하면 앞 판을 두고 다음에 또 한다."""
+        ok = {p: "학교명\n가초\n".encode() for p in "123"}
+        self.cat("12")
+        self.go(web(ok))
+        self.cat("312")
+        with open(os.path.join(self.d, "catalog", "recheck.json"), "w", encoding="utf-8") as f:
+            json.dump({"다시 받기": {"판": "a", "portal": ["1", "2"]}}, f)
+        self.assertEqual(self.go(web(ok, broken="1"), max_n=2)["이번에 본 것"], 2)
+        self.assertEqual(self.states(), {"1": "성공", "2": "성공"})
+        self.assertEqual(self.go(web(ok))["이번에 본 것"], 2)   # 못 받은 1 과 새것 3
+        self.assertEqual(self.go(web(ok))["이번에 본 것"], 0)
 
     def test_failed_refresh_keeps_old_files(self):
         self.cat("1")

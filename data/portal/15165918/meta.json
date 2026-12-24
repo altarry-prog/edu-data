@@ -92,7 +92,9 @@
     "quality.reviewed_at",
     "quality.error_code",
     "split"
-   ]
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 0
   }
  ],
  "원본 sha256": "7f94bcf9227b88ac8bf7e3ea6038f0bb3db479529c6ca32978f5dbe478a45d60"

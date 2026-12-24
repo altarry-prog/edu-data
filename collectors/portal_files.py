@@ -5,6 +5,7 @@
 - 정리: 연락처, 좌표, 사람 이름 칸을 빼고 학생 수 10명 미만을 가린다(clean.py). 원본 파일은 저장하지 않는다(원천에서 다시 받을 수 있음).
 - 이용조건이 변경금지(3, 4유형)이거나 비어 있으면 정리본을 올리지 않고 원천 주소만 적는다.
 - 이어받기: data/portal/_state.csv. 원천 수정일이 같으면 다시 받지 않는다. 실패는 7일 뒤 다시.
+- 거르기가 멀쩡한 값을 지웠던 자료는 catalog/recheck.json 의 "다시 받기" 에 적으면 맨 먼저 한 번 다시 받는다(상태표의 판이 같으면 끝난 것).
 사용: python3 collectors/portal_files.py [--minutes 100] [--max 0]
 """
 import argparse
@@ -27,10 +28,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean  # noqa: E402
 import fetch  # noqa: E402
 import release  # noqa: E402
+import spans  # noqa: E402
 import tables  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-STATE = ["pk", "유형", "갈래", "자료", "기관", "수정일", "이용조건", "상태", "건수", "가린 칸", "크기", "비고", "수집일", "원천"]
+STATE = ["pk", "유형", "갈래", "자료", "기관", "수정일", "이용조건", "상태", "건수", "가린 칸", "크기", "비고", "수집일", "원천", "판"]
 NO_DERIV = re.compile(r"제\s*[34]\s*유형|변경\s*금지")
 LICENSE = re.compile(r"이용허락범위(?:</[^>]+>|<[^>]+>|\s)*([^<]{2,60})")
 BIG = 100 * 1024              # 정리본이 이보다 크면 Release 에 둔다
@@ -154,7 +156,7 @@ def one(c, out, http, today, put=release.put):
             cols = list(dict.fromkeys(k for r in good for k in r))
             p = os.path.join(tmp, f"{i}.csv.gz")
             write_csv(p, good, cols, gz=True)
-            part.update({"파일": f"{i}.csv.gz", "칸": cols})
+            part.update({"파일": f"{i}.csv.gz", "칸": cols, **spans.measure(cols, good)})
             if os.path.getsize(p) > BIG:
                 with open(p, "rb") as h:   # Release 하나에 1,000개까지라 번호 끝자리로 열 묶음
                     part["파일"] = put(f"portal-{c['pk'][-1]}", f"{c['pk']}_{i}.csv.gz", h.read())
@@ -195,8 +197,18 @@ def folder_size(d):
     return sum(os.path.getsize(os.path.join(a, f)) for a, _, fs in os.walk(d) for f in fs)
 
 
-def due(c, s, today):
-    if not s or s.get("수정일") != c["수정일"]:
+def again(root):
+    """(판, 다시 받을 번호들). catalog/recheck.json 의 "다시 받기"."""
+    try:
+        with open(os.path.join(root, "catalog", "recheck.json"), encoding="utf-8") as f:
+            d = json.load(f).get("다시 받기") or {}
+    except (OSError, ValueError):
+        d = {}
+    return d.get("판", ""), set(d.get("portal", []))
+
+
+def due(c, s, today, redo=("", ())):
+    if not s or s.get("수정일") != c["수정일"] or (c["pk"] in redo[1] and s.get("판") != redo[0]):
         return True
     if s.get("상태") not in ("실패", "일부"):
         return False
@@ -209,7 +221,9 @@ def run(root=ROOT, http=fetch.http, minutes=100, max_n=0, today=None, delay=0.5,
     os.makedirs(out, exist_ok=True)
     cand = [c for c in load(os.path.join(root, "catalog", "edu_catalog.csv")) if c["유형"] in ("FILE", "STD") and not c["이미 있음"]]
     state = {s["pk"]: s for s in load(os.path.join(out, "_state.csv"))}
-    todo = sorted((c for c in cand if due(c, state.get(c["pk"]), today)), key=lambda c: c["pk"] in state)   # 처음 받는 것 먼저, 순서는 목록 그대로
+    redo = again(root)
+    todo = sorted((c for c in cand if due(c, state.get(c["pk"]), today, redo)),
+                  key=lambda c: (c["pk"] not in redo[1], c["pk"] in state))   # 다시 받을 것, 처음 받는 것, 고쳐진 것 순서. 그 안은 목록 그대로
     size, t0, done, row, note = folder_size(os.path.join(root, "data")), clock(), 0, 0, ""
     log(f"후보 {len(cand)}, 이번에 볼 것 {len(todo)}, data {size // 1048576}MB")
     for c in todo[:max_n or None]:
@@ -226,13 +240,18 @@ def run(root=ROOT, http=fetch.http, minutes=100, max_n=0, today=None, delay=0.5,
             shutil.rmtree(os.path.join(out, "." + c["pk"]), ignore_errors=True)
             st = {**{k: c.get(k, "") for k in STATE}, "이용조건": c.get("이용허락범위", ""), "상태": "실패", "비고": f"{type(e).__name__}: {str(e)[:100]}", "수집일": today}
         size += int(st.get("크기") or 0)
-        state[c["pk"]] = st
+        old = state.get(c["pk"])
+        if c["pk"] in redo[1]:
+            st["판"] = redo[0]
+        if not (st["상태"] == "실패" and old and c["pk"] in redo[1] and old.get("수정일") == c["수정일"]):   # 다시 받기가 실패하면 앞 판을 그대로 두고 다음 실행에 또 한다
+            state[c["pk"]] = st
         done += 1
         row = row + 1 if st["상태"] == "실패" else 0
         log(f"{st['상태']:<6} {str(st.get('건수', '')):>7} {c['기관'][:12]} | {c['자료'][:44]} {st['비고'][:50]}")
         if row >= 25:   # 포털이 통째로 안 열리는 때: 남은 것을 모두 실패로 적지 않게 멈추고, 이어진 실패는 지운다
             for x in todo[done - row:done]:
-                state.pop(x["pk"], None)
+                if state.get(x["pk"], {}).get("상태") == "실패":
+                    del state[x["pk"]]
             note = "연달아 25건 실패, 원천이 막힌 것으로 보고 멈춤"
             done -= row
             break

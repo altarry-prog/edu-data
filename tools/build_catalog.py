@@ -24,7 +24,9 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "collectors"))
 import build_site as S  # noqa: E402
+from spans import CODE, coded, flat, year_cols, year_values, years  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 PUBLIC = ("gov-lib-data", "culture-standard", "culture-files")   # 비공개 저장소의 자료는 이 공개 색인에 올리지 않는다
@@ -42,26 +44,15 @@ UNITS = [("읍면동", re.compile(r"^(?:읍면동(?:명|코드)?|행정동(?:명
          ("시군구", re.compile(r"^(?:시군구(?:명|코드)?|SGG_(?:CD|NM)|자치구(?:명)?)$", re.I)),
          ("교육지원청", re.compile(r"^(?:교육지원청(?:명|코드)?|지역교육(?:지원)?청(?:명)?|관할교육(?:지원)?청(?:명)?)$")),
          ("시도", re.compile(r"^(?:시도(?:명|코드)?|시도교육청(?:명|코드)?|교육청(?:명)?|광역시도)$"))]
-CODE = re.compile(r"^(?:(?:시군구|시도|법정동|행정동|행정구역|표준학교|정보공시학교|학교|교육지원청|시도교육청)코드|SGG_CD|CTPV_CD|SCHOOL_ID|SCHUL_CODE)$", re.I)
-YEAR = re.compile(r"^(?:학|회계|회기|기준|조사|공시|접속|해당|사업|통계|실시|검색)?(?:연도|년도)$|^학년도$|^(?:데이터)?기준(?:일|일자|년월)$|^연월$|^년월$")
 SIDO = {"서울": "서울특별시", "부산": "부산광역시", "대구": "대구광역시", "인천": "인천광역시", "대전": "대전광역시", "울산": "울산광역시", "세종": "세종특별자치시",
         "경기": "경기도", "강원": "강원특별자치도", "충북": "충청북도", "충남": "충청남도", "전북": "전북특별자치도", "경북": "경상북도", "경남": "경상남도",
         "제주": "제주특별자치도", "전남": "전남광주통합특별시", "광주": "전남광주통합특별시"}
 LEVEL = {"초": "초등학교", "중": "중학교", "고": "고등학교"}
 
 
-def flat(c):
-    return re.sub(r"[\s·_]+(?![A-Za-z])", "", str(c or "").strip("\ufeff "))
-
-
 def read(path):
     with open(path, "rb") as f:
         return S.table(f.read())
-
-
-def years(values):
-    got = sorted({int(m.group(0)) for v in values for m in [re.match(r"(?:19|20)\d\d", str(v or "").strip())] if m and 1945 <= int(m.group(0)) <= 2035})
-    return "" if not got else str(got[0]) if got[0] == got[-1] else f"{got[0]}~{got[-1]}"
 
 
 def year_of(v):
@@ -111,24 +102,21 @@ def unit(cols, rows, subject, places):
 
 
 def look(tables, subject, places):
-    """[(칸, 줄들 또는 None)] 에서 공간 단위, 연도 범위, 코드가 붙은 줄을 읽는다. 줄을 못 읽은 표(Release)만 있으면 연도와 코드는 빈칸."""
+    """[(칸, 줄들 | 받을 때 적어 둔 것(spans.measure) | None)] 에서 공간 단위, 연도 범위, 코드가 붙은 줄을 읽는다.
+    Release 표는 줄을 읽지 않고 meta.json 에 적힌 값을 쓴다. 적힌 값도 없으면(None) 연도와 코드는 빈칸."""
     if not tables:
         return "", "", ""
     order = ["학교", "대학", "읍면동", "시설", "시군구", "교육지원청", "시도", NO_PLACE]
-    u = min((unit(c, r or [], subject, places) for c, r in tables), key=order.index)
-    seen = [(c, r) for c, r in tables if r is not None]
+    u = min((unit(c, r if isinstance(r, list) else [], subject, places) for c, r in tables), key=order.index)
+    seen = [(c, r) for c, r in tables if isinstance(r, list)]
+    noted = [r for _, r in tables if isinstance(r, dict)]
     title = years(re.findall(r"(?<!\d)(?:19|20)\d\d(?=년|학년|_|\)|$)", subject))
-    vals = [r.get(k) for c, rows in seen for k in c if YEAR.match(flat(k)) for r in rows]
-    wide = [m.group(0) for c, _ in tables for k in c for m in [re.match(r"(?:19|20)\d\d(?=년|학년|$)", flat(k))] if m]
-    y = years(vals) or years(wide) or title
-    if len(seen) < len(tables):
-        return u, y, "" if any(CODE.match(flat(k)) for c, r in tables if r is None for k in c) else sum(coded(c, r) for c, r in seen)
-    return u, y or ONE_TIME, sum(coded(c, r) for c, r in seen)
-
-
-def coded(cols, rows):
-    k = [c for c in cols if CODE.match(flat(c))]
-    return sum(any(str(r.get(c) or "").strip() for c in k) for r in rows) if k else 0
+    vals = [v for c, rows in seen for v in year_values(c, rows)] + [v for r in noted for v in r["연도 범위"].split("~")]
+    y = years(vals) or years(v for c, _ in tables for v in year_cols(c)) or title
+    n = sum(coded(c, r) for c, r in seen) + sum(r["코드가 붙은 줄"] for r in noted)
+    if len(seen) + len(noted) < len(tables):
+        return u, y, "" if any(CODE.match(flat(k)) for c, r in tables if r is None for k in c) else n
+    return u, y or ONE_TIME, n
 
 
 def known_rows(folder):
@@ -160,7 +148,8 @@ def portal_row(job):
     for t in m.get("표", []):
         if t.get("파일"):
             f = os.path.join(d, str(t["파일"]))
-            tabs.append((t.get("칸") or [], read(f) if not str(t["파일"]).startswith("http") and os.path.exists(f) else None))
+            rows = read(f) if not str(t["파일"]).startswith("http") and os.path.exists(f) else t if "연도 범위" in t and "코드가 붙은 줄" in t else None
+            tabs.append((t.get("칸") or [], rows))
     u, y, c = look(tabs, m["자료"], places)
     closed = m["상태"] in ("정리본 없음", "정리본 일부만")
     return {"이름": m["자료"], "기관": m["제공기관"], "갈래": m["갈래"], "원천": m["원천"], "저장소": "edu-data", "폴더": "data/portal/" + m["번호"],

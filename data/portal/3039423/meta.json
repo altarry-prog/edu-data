@@ -33,7 +33,9 @@
     "term_user",
     "term_created",
     "term_reference"
-   ]
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 0
   }
  ],
  "원본 sha256": "bb85f3cff3698ecb267be80a2feca97f5f22dcf3726df660adf39bb3252a6941"

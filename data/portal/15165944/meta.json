@@ -99,7 +99,9 @@
     "quality.reviewed_at",
     "quality.error_code",
     "split"
-   ]
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 0
   },
   {
    "표": "부산광역시교육청_학사정보 기반 초·중등 교육과정 AI 학습데이터 품질진단 결과.xlsx 시트1",
