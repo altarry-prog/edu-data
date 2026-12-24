@@ -1,0 +1,120 @@
+{
+ "자료": "해양수산부_해양환경 온라인 플랫폼_학습출결",
+ "제공기관": "해양수산부",
+ "번호": "15142877",
+ "갈래": "교육 일반",
+ "원천": "https://www.data.go.kr/data/15142877/fileData.do",
+ "수집일": "2026-12-24",
+ "기준일": "2026-08-27",
+ "이용조건": "이용허락범위 제한 없음",
+ "원본 크기": 1166662,
+ "상태": "성공",
+ "건수": 119203,
+ "비고": "",
+ "표": [
+  {
+   "표": "TB_LEARN_ATTEND.csv 표",
+   "건수": 18674,
+   "뺀 칸": [
+    "사용자아이디(USER_ID)"
+   ],
+   "가린 칸": 0,
+   "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-7/15142877_1.csv.gz",
+   "칸": [
+    "입과번호(ENRL_NO)",
+    "레슨일련번호(LSN_SN)",
+    "최종콘텐츠번호(LAST_CONT_NO)",
+    "집계학습수(TOT_LRNG_CNT)",
+    "집계학습시간(TOT_LRNG_TIME)",
+    "레슨완료여부(LSN_CMPTN_YN)",
+    "레슨진도율(LSN_PROG_RATE)",
+    "출석상태(ATNDNC_STTS)",
+    "출석시작일자(ATNDNC_BGNG_DT)",
+    "출석종료일자(ATNDNC_END_DT)",
+    "등록일자(REG_DT)",
+    "갱신일자(UPDT_DT)"
+   ]
+  },
+  {
+   "표": "TB_LEARN_ATTEND_OFFEDU.csv 표",
+   "건수": 26001,
+   "뺀 칸": [
+    "사용자아이디(USER_ID)"
+   ],
+   "가린 칸": 0,
+   "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-7/15142877_2.csv.gz",
+   "칸": [
+    "출석일련번호(ATNDNC_SN)",
+    "입과번호(ENRL_NO)",
+    "레슨일시(LSN_DT)",
+    "출석상태(ATNDNC_STTS)",
+    "결석시간(ABSC_TIME)",
+    "사유(RSN)",
+    "등록일시(REG_DT)",
+    "갱신일시(UPDT_DT)"
+   ]
+  },
+  {
+   "표": "TB_LEARN_ATTEND_SCORE.csv 표",
+   "건수": 1649,
+   "뺀 칸": [
+    "사용자아이디(USER_ID)"
+   ],
+   "가린 칸": 0,
+   "파일": "3.csv.gz",
+   "칸": [
+    "입과번호(ENRL_NO)",
+    "점수(SCORE)",
+    "등록일시(REG_DT)",
+    "갱신일시(UPDT_DT)"
+   ]
+  },
+  {
+   "표": "TB_LEARN_ATTEND_WATCH.csv 표",
+   "건수": 72867,
+   "뺀 칸": [
+    "사용자아이디(USER_ID)"
+   ],
+   "가린 칸": 0,
+   "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-7/15142877_4.csv.gz",
+   "칸": [
+    "입과번호(ENRL_NO)",
+    "레슨일련번호(LSN_SN)",
+    "콘텐츠번호(CONT_NO)",
+    "완료여부(CMPTN_YN)",
+    "학습시작일시(LRNG_BGNG_DT)",
+    "학습종료일시(LRNG_END_DT)",
+    "잔여학습시간(RMNNG_LRNG_TIME)",
+    "최종학습시간(LAST_LRNG_TIME)",
+    "집계학습시간(TOT_LRNG_TIME)",
+    "집계학습수(TOT_LRNG_CNT)",
+    "조회일시(INQ_DT)",
+    "등록일시(REG_DT)",
+    "갱신일시(UPDT_DT)"
+   ]
+  },
+  {
+   "표": "코드북.xlsx 시트1",
+   "건수": 7,
+   "뺀 칸": [],
+   "가린 칸": 0,
+   "파일": "5.csv.gz",
+   "칸": [
+    "코드명",
+    "내용"
+   ]
+  },
+  {
+   "표": "코드북.xlsx 시트2",
+   "건수": 5,
+   "뺀 칸": [],
+   "가린 칸": 0,
+   "파일": "6.csv.gz",
+   "칸": [
+    "코드명",
+    "내용"
+   ]
+  }
+ ],
+ "원본 sha256": "beb1f83f71abe5866642324f76979420f7ac1925e75b9401d65a5cad8e436482"
+}
