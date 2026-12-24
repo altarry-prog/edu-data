@@ -1,0 +1,51 @@
+{
+ "자료": "과학기술정보통신부 국립중앙과학관_과학학습콘텐츠_야생화",
+ "제공기관": "과학기술정보통신부 국립중앙과학관",
+ "번호": "15067825",
+ "갈래": "교육 일반",
+ "원천": "https://www.data.go.kr/data/15067825/fileData.do",
+ "수집일": "2026-12-24",
+ "기준일": "2025-12-02",
+ "이용조건": "이용허락범위 제한 없음",
+ "원본 크기": 21390,
+ "상태": "성공",
+ "건수": 57,
+ "비고": "",
+ "표": [
+  {
+   "표": "표",
+   "건수": 57,
+   "뺀 칸": [
+    "POS_X",
+    "POS_Y",
+    "USER_ID"
+   ],
+   "가린 칸": 0,
+   "파일": "1.csv.gz",
+   "칸": [
+    "SUBJECT_SID",
+    "BIG_CLASS_CD",
+    "MED_CLASS_CD",
+    "TITLE",
+    "NAME",
+    "CATEGORY",
+    "SCIENTIFIC_NM",
+    "FLOWER_TIME",
+    "FLOWER_COLOR",
+    "HABITAT",
+    "D_SUMMARY",
+    "SUPERVISE",
+    "REG_DM",
+    "UPD_DM",
+    "USE_YN",
+    "SAMPLE_NUM",
+    "BIOLOGY_NUM",
+    "DETAILS",
+    "EXPOSE_SEQ"
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 0
+  }
+ ],
+ "원본 sha256": "176a4209cd77e09a695606663613efd63653025dcb6def52c26f32d482d9a395"
+}
