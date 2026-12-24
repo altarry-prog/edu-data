@@ -12,8 +12,5 @@
   "성공": 328,
   "목록만": 10
  },
- "본문 MB": 2.1,
- "Release 표": 14,
- "가린 칸": 19346,
- "비고": ""
+ "비고": "목록 못 받음: HTTPError: HTTP Error 503: Service Temporarily Unavailable"
 }
