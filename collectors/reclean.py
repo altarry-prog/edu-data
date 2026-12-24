@@ -24,6 +24,11 @@ import world  # noqa: E402
 NOTICE = gzip.compress("안내\n공개 기준에 맞지 않아 내린 표입니다\n".encode("utf-8-sig"), mtime=0)
 
 
+def plain(b):
+    """압축을 푼 바이트. 내려받는 쪽(world.get)이 이미 풀어서 주기도 한다."""
+    return gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
+
+
 def load(path, default):
     try:
         with open(path, encoding="utf-8") as f:
@@ -52,7 +57,7 @@ def portal(d, pk, http, put, body):
         else:
             with open(os.path.join(d, u), "rb") as f:
                 old = f.read()
-        rows = list(csv.DictReader(io.StringIO(gzip.decompress(old).decode("utf-8-sig"), newline="")))
+        rows = list(csv.DictReader(io.StringIO(plain(old).decode("utf-8-sig"), newline="")))
         good, gone, n, why = clean.clean(rows, pk, meta["자료"])
         if why:
             if far:
@@ -94,7 +99,7 @@ def foreign(d, name, r, http, put, body):
     else:
         with open(f, "rb") as h:
             old = h.read()
-    raw = gzip.decompress(old)
+    raw = plain(old)
     z, _, gone, n = world.tidy(raw, ",", world.SOURCES[name][5], world.CHINESE.get(name, ()))
     if gzip.decompress(z) == raw:
         return
