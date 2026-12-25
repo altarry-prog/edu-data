@@ -57,8 +57,56 @@ KID_NOT = re.compile(r"taux|pour_?cent|percent|rate|ratio|pct|code|year|ann[ée]
 # 성씨 한 자와 이름 한두 자. 高雄市, 高中職 같은 지명과 학교급은 끝 글자로 가른다
 ZH_NAME = re.compile(r"[陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴][\u4e00-\u9fff○Ｏ*]{1,2}(?<![市縣區鄉鎮校部會院所系科班職中小學社館處局府園])")
 AT_LEAST = 8
+# 프랑스 전화: '01 23 45 67 89', '01.23.45.67.89', '0123456789', '+33 1 23 45 67 89'. 띄운 꼴이 넷 다 같아야 전화다(날짜 '08/07/23-22/07/23' 는 섞여 있다)
+_GAP = r"[ \u00a0\u2009\u202f]"
+_ANY = r"[ \u00a0\u2009\u202f.-]*"
+FR_PHONE = re.compile(rf"(?<!\d)(?:(?:\+|(?<![\w.,])00){_GAP}?33{_ANY}(?:\(0\))?{_ANY}(?:\([1-9]\)|0?[1-9])(?:{_ANY}\d\d){{4}}|"
+                      rf"0[1-9](?:(?:{_GAP}{{1,3}}\d\d){{4}}|(?P<s>{_GAP}{{0,3}}[./_-]?{_GAP}{{0,3}})\d\d(?:(?P=s)\d\d){{3}})|0[67](?:[ .]\d\d){{4}}|"
+                      rf"0[1-9](?:\d\d(?:{_GAP}\d\d){{3}}|{_GAP}\d{{4}}{_GAP}\d{{4}}))(?!\d)")
+FR_TEL = re.compile(rf"((?:T[ée]l(?:[ée]phone)?|Fax|Phone)[\s:.]*)\(?\+?33\)?{_ANY}(?:\(0\))?{_ANY}[1-9](?:{_ANY}\d){{8}}(?!\d)", re.I)
+FR_LOOSE = re.compile(r"(?<!\d)0[1-9](?:[\s./_,-]{0,3}\d){8}(?!\d)")   # 신청 방법 칸: 전화, 메일, 주소만 적는 칸이라 띄운 꼴을 따지지 않는다
+FR_CONTACT = re.compile(r"^(?:outils|lien)_d_inscription$")
+_FR_MAYBE = re.compile(r"0[1-9]|33")
+FR_DROP = re.compile(r"^(?:coordinateur_du_projet|contributeur_nom|animateurs|referent_?scientifique|lom_lifecycle_contribute_entity_f?n|personne_en_charge|portable|"
+                     r"titre_du_responsable|leaders|(?:inst|equip)_obs|query_text)$", re.I)   # 사람 이름이나 이용자가 친 글이 그대로 든 칸
+PAIR = re.compile(r"\s*-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}\s*")   # 칸 이름이 geo, geocode 여도 값이 위도와 경도면 좌표다
 TAX_ID = re.compile(r"統編|統一編號")   # 대만 급식 재료 공급자의 사업자번호 칸에 전화를 적어 둔 줄이 있다(휴대전화 포함)
 ZH_PHONE = re.compile(r"\s*(?:0\d{1,3}[-() ]\d{3,4}-?\d{3,4}(?:#\d+)?|09\d{2}-?\d{3}-?\d{3})\s*")
+
+
+def fr_phone(v, col=""):
+    """글 속 프랑스 전화를 지운다. 01-02-03-04-05 처럼 차례로 느는 번호(건물 번호)와 주소, 식별 번호 속 숫자는 둔다."""
+    if len(v) < 10 or not _FR_MAYBE.search(v):
+        return v
+
+    def sub(m):
+        d, before, after = re.sub(r"\D", "", m[0]), v[max(0, m.start() - 80):m.start()], v[m.end():m.end() + 14]
+        two = [int(d[i:i + 2]) for i in range(0, 10, 2)] if len(d) == 10 else []
+        if two and all(b - a == 1 for a, b in zip(two, two[1:])):
+            return m[0]
+        gap = m["s"]
+        if gap == "":   # 붙여 쓴 열 자리: 주소, 식별 번호, 16진수와 헷갈린다
+            if re.search(r"(?:https?:\S*|\w[/.-]|[%=_])\Z", before) and not re.search(r"(?<!\d)0[1-9]\d{8}/\Z", before):
+                return m[0]
+            if re.search(r"[A-Z]{3,}:\Z", before) and not re.search(r"(?:TEL|FAX|PORT|MOB)\w*:\Z", before):
+                return m[0]
+            if re.search(r"[A-Za-z0-9]\Z", before) and not re.search(r"(?=[a-zé]*[g-zé])[a-zé]{4,}\Z", before) or re.match(r"[a-z]|_\w|[A-Z][A-Z0-9]|-\w|\.\w", after):
+                return m[0]
+        elif gap and gap.strip() and (re.search(rf"\d{re.escape(gap)}\Z", before) or re.match(rf"{re.escape(gap)}\d", after)):   # 더 긴 번호나 날짜 줄의 한 토막
+            return m[0]
+        return "[전화 지움]"
+    if FR_CONTACT.match(col):
+        v = ", ".join(x if "http" in x else FR_LOOSE.sub("[전화 지움]", x) for x in FR_LOOSE.sub(lambda m: "[전화 지움]" if "," in m[0] else m[0], v).split(", "))
+    return FR_PHONE.sub(sub, FR_TEL.sub(r"\1[전화 지움]", v))
+
+
+def private(name, i, path=None):
+    """이 표를 통째로 올리지 않는 까닭. catalog/personal_private.json 의 자료 > world > "원천/표 id"."""
+    try:
+        with open(path or clean.personal.RULES, encoding="utf-8") as f:
+            return ((json.load(f).get("자료") or {}).get("world") or {}).get(f"{name}/{i}", {}).get("통째로 비공개", "")
+    except OSError:
+        return ""
 
 
 class Skip(Exception):
@@ -468,7 +516,20 @@ def encoding(b, alt=()):
 CHINESE = {"hongkong": ("big5hkscs", "gb18030"), "taiwan": ("big5hkscs", "gb18030")}
 
 
-def tidy(b, sep=",", org=False, alt=()):
+FRENCH = ("france", "france_sup")
+
+
+def coord_cols(cols, rows):
+    """값의 절반 넘게 '위도, 경도' 꼴인 칸 번호."""
+    out = set()
+    for i in range(len(cols)):
+        v = [r[i] for r in rows if i < len(r) and r[i].strip()]
+        if v and sum(bool(PAIR.fullmatch(x)) for x in v) > len(v) / 2:
+            out.add(i)
+    return out
+
+
+def tidy(b, sep=",", org=False, alt=(), french=False):
     """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다."""
     head = b[:4000].lstrip().lower()
     if head.startswith((b"<!doctype", b"<html", b"<?xml", b"%pdf", b"pk\x03\x04")):
@@ -484,7 +545,8 @@ def tidy(b, sep=",", org=False, alt=()):
     if any(FAMILY.match(c.strip()) for c in cols):
         raise Skip("사람마다 한 줄인 자료로 보임")
     first = list(itertools.islice(rd, 2000))
-    names = people_cols(cols, first)
+    names = people_cols(cols, first) | coord_cols(cols, first) | {i for i, c in enumerate(cols) if french and FR_DROP.match(c.strip())}
+    solo = next((i for i, c in enumerate(cols) if french and c.strip() == "org_pers"), None)   # 기관과 개인이 섞인 명부: 개인 줄은 뺀다
     keep = [i for i, c in enumerate(cols) if i not in names and not DROP.search(re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", c.strip()))]   # '姓    名' 도 뺀다
     if any(re.search(r"reason for travel", c, re.I) for c in cols):   # 직원 출장 내역: 줄마다 직원 이름
         keep = [i for i in keep if cols[i].strip().lower() != "name"]
@@ -496,9 +558,11 @@ def tidy(b, sep=",", org=False, alt=()):
         w = csv.writer(t)
         w.writerow([cols[i] for i in keep])
         for r in itertools.chain(first, rd):
-            if not r:
+            if not r or (solo is not None and solo < len(r) and r[solo] == "Personne"):
                 continue
             r = [clean.scrub_mail(r[i]) if i < len(r) else "" for i in keep]
+            if french:
+                r = [fr_phone(v, cols[i]) for v, i in zip(r, keep)]
             for n in who:
                 if ZH_NAME.fullmatch(re.sub(r"\s+", "", r[n])):
                     r[n] = clean.personal.GONE
@@ -583,7 +647,10 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
         try:
             if x["이용조건"] and (CLOSED.search(x["이용조건"]) or not OPEN.search(x["이용조건"])):
                 raise Skip("이용조건이 열려 있지 않음")
-            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()))
+            why = private(name, x["id"])
+            if why:
+                raise Skip(why)
+            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH)
             if len(z) > SMALL or size + len(z) > SOURCE_FULL:
                 where = put(f"world-{name}", os.path.basename(f), z)
                 if os.path.exists(f):

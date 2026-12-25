@@ -17,6 +17,7 @@ import portal_files as pf  # noqa: E402
 import reclean  # noqa: E402
 import release  # noqa: E402
 import tables  # noqa: E402
+import unit  # noqa: E402
 import world  # noqa: E402
 
 ROW = {"목록키": "1", "목록유형": "FILE", "목록명": "", "분류체계": "", "제공기관": "", "확장자(데이터포맷)": "CSV", "수정일": "2026-01-01",
@@ -203,6 +204,50 @@ def zipped(files):
     return b.getvalue()
 
 
+    def test_name_with_particle_only_in_chosen_tables(self):
+        """'홍길동 작가와' 는 강좌, 행사, 보도자료, 게시글 표에서만 지운다. 책 제목 칸과 도서 목록, 돌아가신 분은 둔다."""
+        row = lambda n, c, v: clean.clean([{c: v, "일자": "2026-01-01"}], "1", n)[0][0][c]  # noqa: E731
+        self.assertEqual(row("가시_도서관 강좌 현황", "강좌명", "홍길동 작가와 함께"), "[이름 지움] 작가와 함께")
+        self.assertEqual(row("가교육지원청_보도자료", "제목", "홍길동교장선생님을 만나다"), "[이름 지움]교장선생님을 만나다")
+        for n, c, v in (("가시_도서관 소장도서 목록", "비고", "홍길동 교수의 과학"), ("가시_도서관 강좌 현황", "교재명", "홍길동 교수의 과학"), ("가시_행사 정보", "제목", "윤동주 시인의 길"),
+                        ("가시_행사 정보", "제목", "선정된 강사에 따라 바뀜"), ("가시_행사 정보", "제목", "소속학교장의 추천"), ("가시_행사 정보", "제목", "한국어 교사와 함께")):
+            self.assertEqual(row(n, c, v), v)
+
+
+class Unit(unittest.TestCase):
+    """줄 하나가 무엇인지 보기."""
+    def look(self, name, *rows):
+        return unit.look(list(rows[0]), list(rows), name)[0]
+
+    def test_kinds(self):
+        self.assertEqual(self.look("가시_직원 교육 이수현황", {"번호": "1", "입사연도": "2003", "직급": "3급", "과정명": "안전"}, {"번호": "2", "입사연도": "2010", "직급": "4급", "과정명": "안전"}), unit.PERSON)
+        self.assertEqual(self.look("가시_만족도 설문", {f"SQ{i}": "1" for i in range(6)}, {f"SQ{i}": "2" for i in range(6)}), unit.PERSON)
+        self.assertEqual(self.look("가시_교육 이수자 현황", {"성별": "남", "연령대": "30대", "이수인원": "31"}, {"성별": "여", "연령대": "30대", "이수인원": "42"}), "집계")
+        self.assertEqual(self.look("가시_학교 현황", {"학교명": "가초", "주소": "부천"}), "기관과 시설")
+        self.assertEqual(self.look("가시_강좌", {"강좌명": "요가", "대상": "성인"}), "과정과 행사")
+        self.assertEqual(self.look("가시_어떤 표", {"가": "나", "다": "라"}), unit.UNKNOWN)
+        grant = [{"학교명": f"가{i % 7}대학교", "학년": str(i % 4 + 1), "지원금액(원)": "1500000"} for i in range(60)]
+        self.assertEqual(self.look("가재단_장학금 지원 현황", *grant), unit.PERSON)
+        self.assertEqual(self.look("고려대학교_학생 현황", {"성별": "남", "학년": "1", "거주지": "부천"}), unit.PERSON)   # 학교 이름의 '고려' 는 역사 자료가 아니다
+
+    def test_gate(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "row_unit.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump({"본 것": {"1": "글", "2/2": "사람"}}, f)
+            odd = [{"가": "나"}]
+            self.assertEqual(unit.gate("1", 1, odd, [], "표", path=p), ("글", ""))
+            self.assertIn("한 사람", unit.gate("2", 2, odd, [], "표", path=p)[1])
+            self.assertIn("모름", unit.gate("2", 1, odd, [], "표", path=p)[1])
+            self.assertIn("이름 칸", unit.gate("3", 1, [{"과정명": "안전", "회사명": "가"}], ["성명"], "교육 이수", path=p)[1])
+            self.assertEqual(unit.gate("3", 1, [{"제목": "안내"}], ["성명"], "게시글", path=p)[1], "")
+
+    def test_listed_tables(self):
+        """AI교육 선도학교 설문 3건은 한 줄이 응답한 교사라 늘 내린다."""
+        for pk in ("15152372", "15152374", "15152375"):
+            self.assertTrue(clean.clean([{"변수명": "No"}], pk, "설문")[3], pk)
+
+
 class Tables(unittest.TestCase):
     def test_cp949_and_title_row(self):
         got, _ = tables.read("학교 현황,,\n학교명,주소,비고\n가초,부천,x\n".encode("cp949"), "csv")
@@ -296,6 +341,15 @@ class Files(unittest.TestCase):
         self.assertEqual(self.states(), {"1": "성공", "2": "성공"})
         self.assertEqual(self.go(web(ok))["이번에 본 것"], 2)   # 못 받은 1 과 새것 3
         self.assertEqual(self.go(web(ok))["이번에 본 것"], 0)
+
+    def test_unknown_unit_stays_out(self):
+        """무엇인지 못 가린 표는 정리본 없이 까닭만 남긴다."""
+        self.cat("12")
+        self.go(web({"1": "가,나\n다,라\n".encode(), "2": "학교명\n가초\n".encode()}))
+        self.assertEqual(self.states(), {"1": "정리본 없음", "2": "성공"})
+        self.assertEqual(os.listdir(os.path.join(self.d, "data/portal/1")), ["meta.json"])
+        with open(os.path.join(self.d, "data/portal/2/meta.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["표"][0]["줄 하나"], "기관과 시설")
 
     def test_failed_refresh_keeps_old_files(self):
         self.cat("1")
@@ -494,6 +548,23 @@ class World(unittest.TestCase):
         z = world.tidy(b"Name,Destination,Reason for travel\nA B,Seoul,x\n")[0]
         self.assertEqual(gzip.decompress(z).decode().split("\r\n")[0], "Destination,Reason for travel")
 
+    def test_french_phones(self):
+        for v in ("01 23 45 67 80", "01.23.45.67.80", "0123456780", "+33 1 23 45 67 80", "+33 (0)1 23 45 67 80", "Tél : 33 1 23 45 67 80", "tel:0123456780", "01\u00a023\u00a045\u00a067\u00a080",
+                  "camping0123456780", "à\n0123456780/0623456780.", "0123 45 67 80", "Téléphone01 23 45 67 80 "):
+            w = world.fr_phone(v)
+            self.assertIn("[전화 지움]", w)
+            self.assertNotRegex(w, r"\d\d", v)
+        for v in ("du 08/07/23-22/07/23", "01/07/2016-31/12/2016", "Bât 01-02-03-04-05", "IRSC:0579001152", "12.0033791296061", "https://a.fr/0123456780", "ark:/40015/5ea1c699b4dffa0140813996",
+                  "a2e5cd07-2565-4334-819d-f70737f6", "2023-09-01 10:00"):
+            self.assertEqual(world.fr_phone(v), v)
+        self.assertEqual(world.fr_phone("01 -23.4567-80, a", "lien_d_inscription"), "[전화 지움], a")
+
+    def test_french_people_and_coordinates(self):
+        b = "ville,geo,animateurs,org_pers,note\nLyon,\"45.7558, 4.8022\",A B,Organisme,06 12 34 56 78\nNice,\"43.7012, 7.2683\",C D,Personne,x\n".encode()
+        z, n, gone, _ = world.tidy(b, ",", True, (), True)
+        self.assertEqual((gzip.decompress(z).decode().split("\r\n"), n, gone), (["ville,org_pers,note", "Lyon,Organisme,[전화 지움]", ""], 1, ["geo", "animateurs"]))
+        self.assertIn("06 12 34 56 78", gzip.decompress(world.tidy(b, ",", True)[0]).decode())   # 다른 나라 표에서는 숫자를 건드리지 않는다
+
     def test_wide_cell(self):
         self.assertEqual(world.tidy(b"a,b\n1," + b"x" * 200000 + b"\n")[1], 1)
 
@@ -550,6 +621,24 @@ class Reclean(unittest.TestCase):
             self.assertFalse(os.path.exists(j(d, "data", "portal", "3", "1.csv.gz")))
             put.clear()
             self.assertEqual((list(go()), put), (["portal/4"], {}))   # 끝낸 것은 다시 하지 않고, 실패한 것만 다시 한다
+
+
+    def test_whole_foreign_table_comes_down(self):
+        """통째로 내릴 해외 표: Release 는 안내로 덮고 본문 파일은 지우고, 목록에는 까닭만 남긴다."""
+        i, put = "fr-esr-iuf-les-membres", {}
+        with tempfile.TemporaryDirectory() as d:
+            r = {"id": i, "상태": "성공", "자리": f"https://r/download/world-france_sup/{i}.csv.gz", "줄": "1", "크기": "9", "뺀 칸": "", "가린 칸": "0", "비고": ""}
+            far = dict(r)
+            reclean.foreign(d, "france_sup", far, lambda u: b"annee,sexe\n1999,homme\n", lambda t, n, b: put.update({(t, n): b}), False)
+            self.assertEqual(put, {("world-france_sup", f"{i}.csv.gz"): reclean.NOTICE})
+            near, f = {**r, "자리": "본문"}, os.path.join(d, f"{i}.csv.gz")
+            with open(f, "wb") as h:
+                h.write(gzip.compress(b"annee,sexe\n1999,homme\n"))
+            reclean.foreign(d, "france_sup", near, None, None, True)
+            self.assertFalse(os.path.exists(f))
+            for x in (far, near):
+                self.assertEqual((x["상태"], x["자리"], x["줄"]), ("목록만", "", ""))
+                self.assertTrue(x["비고"])
 
 
 class PublicData(unittest.TestCase):

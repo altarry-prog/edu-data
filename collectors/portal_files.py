@@ -3,6 +3,7 @@
 - 목록: catalog/edu_catalog.csv (collectors/catalog.py). 문화 쪽에 이미 있는 자료와 오픈API 는 뺀다. 부천, 경기, 교육 기관, 그 밖 순서.
 - 결과: data/portal/<번호>/ 에 정리본(<순서>.csv.gz), 시군구별 줄 수(by_sigungu.csv, 두 곳 이상일 때), meta.json
 - 정리: 연락처, 좌표, 사람 이름 칸을 빼고 학생 수 10명 미만을 가린다(clean.py). 원본 파일은 저장하지 않는다(원천에서 다시 받을 수 있음).
+- 올리기 전에 표마다 줄 하나가 무엇인지 본다(unit.py). 사람이거나 무엇인지 모르면 올리지 않는다.
 - 이용조건이 변경금지(3, 4유형)이거나 비어 있으면 정리본을 올리지 않고 원천 주소만 적는다.
 - 이어받기: data/portal/_state.csv. 원천 수정일이 같으면 다시 받지 않는다. 실패는 7일 뒤 다시.
 - 거르기가 멀쩡한 값을 지웠던 자료는 catalog/recheck.json 의 "다시 받기" 에 적으면 맨 먼저 한 번 다시 받는다(상태표의 판이 같으면 끝난 것).
@@ -30,6 +31,7 @@ import fetch  # noqa: E402
 import release  # noqa: E402
 import spans  # noqa: E402
 import tables  # noqa: E402
+import unit  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 STATE = ["pk", "유형", "갈래", "자료", "기관", "수정일", "이용조건", "상태", "건수", "가린 칸", "크기", "비고", "수집일", "원천", "판"]
@@ -149,7 +151,8 @@ def one(c, out, http, today, put=release.put):
     for i, (name, rows) in enumerate(got, 1):
         area.update(clean.region(r) for r in rows)
         good, gone, n, why = clean.clean(rows, c["pk"], c["자료"])
-        part = {"표": name, "건수": len(rows), "뺀 칸": gone, "가린 칸": n}
+        kind, why = unit.gate(c["pk"], i, good, gone, c["자료"], why)
+        part = {"표": name, "건수": len(rows), "줄 하나": kind, "뺀 칸": gone, "가린 칸": n}
         if why:
             part["정리본"] = "올리지 않음: " + why
         else:
