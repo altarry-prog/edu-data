@@ -61,6 +61,42 @@ class Rules(unittest.TestCase):
                         ("경상북도 군위군 군위읍", ("대구광역시", "군위군")), ("광주광역시 동구 길", ("전남광주통합특별시", "동구")), ("인천광역시 서구 길", None), ("", None)]:
             self.assertEqual(K.locate(a, CODES), want, a)
 
+    def test_one_row(self):
+        self.assertEqual(K.one_row("가 현황", [{"시도": "경기도", "학생수": "10"}, {"시도": "강원", "학생수": "20"}]), "집계")
+        self.assertEqual(K.one_row("가 현황", [{"성별": "여", "나이": "12"}, {"성별": "남", "나이": "13"}]), "사람")
+        self.assertEqual([K.one_row("가", None), K.one_row("가", []), K.one_row("가", None, noted="글")], ["", K.EMPTY, "글"])
+        self.assertEqual([K.kinds(["글", "집계", "집계"]), K.kinds(["글", ""]), K.kinds([])], ["집계 · 글", "", ""])   # 하나라도 못 읽었으면 빈칸
+
+    def test_fallen(self):
+        a = {"저장소": "x", "폴더": "1", "이름": "가", "건수": 10}
+        self.assertEqual(K.fallen([a], [{**a, "이름": "나"}]), [])   # 이름만 바뀐 것은 사라진 것이 아니다
+        self.assertEqual([r["뒤"] for r in K.fallen([a, {**a, "폴더": "2"}], [{**a, "건수": 7}])], [7, "없음"])
+
+    def test_world_held(self):
+        """내리기로 한 해외 표는 상태표가 바뀌기 전에도 세지 않는다."""
+        with tempfile.TemporaryDirectory() as t:
+            put(t, "catalog/personal_private.json", obj={"자료": {"world": {"taiwan/2": {"통째로 비공개": "사람"}, "taiwan/3": {"뺄 칸": ["가"]}}}})
+            put(t, "data/world/taiwan/meta.json", obj={"자료": "대만", "원천": "https://a.b", "상태": "성공", "수집일": "2026-12-23", "이용조건": "CC0"})
+            put(t, "data/world/taiwan/catalog.csv", [{"id": i, "갱신일": "2026-01-01", "상태": "성공", "줄": n} for i, n in (("1", "5"), ("2", "70"), ("3", "6"))])
+            self.assertEqual([(r["건수"], r["줄 하나"]) for r in K.world_rows(t)], [(11, "표마다 다름")])
+
+    def test_culture_blanks(self):
+        """표를 안 올린 문화 쪽 자료는 meta.json 의 칸 이름으로, 그것도 없으면 까닭으로 채운다."""
+        base = {"자료": "가_강좌", "원천": "https://a.b", "저장소": "culture-files", "수집일": "", "기준일": "202610", "이용조건": "제한 없음", "상태": "성공", "건수": 5, "공간 단위": "미확인", "연도 범위": "", "코드 붙은 줄": 0, "비공개로 옮김": ""}
+        with tempfile.TemporaryDirectory() as t:
+            def row(n, meta, **k):
+                put(t, f"culture-files/data/{n}/meta.json", obj=meta)
+                r = K.culture_row(({**base, "폴더": f"data/{n}", **k}, t, PLACES))
+                return [r[c] for c in ("건수", "줄 하나", "공간 단위", "연도 범위")]
+            self.assertEqual(row(1, {"남긴 칸": ["제목", "순서"]}), [5, K.NOT_READ, K.NO_PLACE, K.ONE_TIME])
+            self.assertEqual(row(2, {"정리본 안 둔 이유": "개인정보: 대출 한 건마다"}), [5, "사람", K.UNREAD, K.UNREAD])
+            self.assertEqual(row(3, {}, **{"상태": "성공(원본만)", "건수": ""}), [K.NO_TABLE] * 4)
+            put(t, "culture-files/data/4/items.csv", [{"안건명": "가", "회의일": "2019-01-02"}, {"안건명": "나", "회의일": "2024-01-02"}])
+            self.assertEqual(row(4, {})[3], "2019~2024")
+            for n, rows, want in ((5, [{"성별": "여", "나이": "12"}, {"성별": "남", "나이": "13"}], "아니오(사람 단위 자료)"), (6, [{"가나": "다"}], "미확인(줄 하나가 무엇인지 모름)"), (7, [{"강좌명": "다"}], "예")):
+                put(t, f"culture-files/data/{n}/latest.csv.gz", rows)
+                self.assertEqual(K.culture_row(({**base, "폴더": f"data/{n}"}, t, PLACES))["공개 가능 여부"], want)
+
     def test_year_of(self):
         self.assertEqual([K.year_of(v) for v in ("1999", "1998-03-01", "43160", "45226.7", "", "미정")], ["1999", "1998", "2018", "2023", "", ""])
 
@@ -121,6 +157,11 @@ class Build(unittest.TestCase):
             row["폴더"] = "data/portal/1"
             self.assertEqual(K.compare(root, [row])[0]["받음 여부"], "받았으나 안 올림")   # 받은 뒤에 내린 자료
             os.remove(os.path.join(root, "data/portal/6/meta.json"))
+            K.write(os.path.join(root, "data/portal/1/1.csv.gz"), [], ["학교명"])   # 올라간 표가 비었으면 받은 것으로 치지 않는다
+            again = K.build(root, t, log=lambda *a: None)
+            self.assertEqual([again["올라간 표가 빈 자료"], again["대조표"]["받음 여부별"].get("받음")], [["data/portal/1"], None])
+            put(root, "data/portal/1/1.csv.gz", [{"학교명": "가"}])
+            K.build(root, t, log=lambda *a: None)
             put(root, "data/portal/1/meta.json", obj={**m, "건수": 0})
             self.assertEqual(K.build(root, t, log=lambda *a: None)["건수가 20% 넘게 줄거나 사라진 자료"], [{"이름": "가_학교 현황", "폴더": "data/portal/1", "앞": 1, "뒤": 0}])
 
