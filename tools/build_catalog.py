@@ -26,17 +26,20 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(1, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "collectors"))
 import build_site as S  # noqa: E402
-from spans import CODE, coded, flat, year_cols, year_values, years  # noqa: E402
+import clean  # noqa: E402
+import unit as row_unit  # noqa: E402
+from spans import CODE, YEAR, coded, flat, year_cols, year_values, years  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 PUBLIC = ("gov-lib-data", "culture-standard", "culture-files")   # 비공개 저장소의 자료는 이 공개 색인에 올리지 않는다
 # 이름에 교육 낱말이 없지만 교육 일에 바탕이 되는 문화 쪽 자료
-BASE = {"data/population": "바탕(인구)", "data/ordinance": "제도와 연구", "data/council_minutes": "제도와 연구", "data/lofin": "교육 재정",
+BASE = {"data/population": "바탕(인구)", "data/ordinance": "제도와 연구", "data/council_minutes": "제도와 연구", "data/lofin": "교육 재정", "data/kosis": "평생교육",
         "data/schoollib": "독서와 학교도서관", "data/schoollib-teachers": "독서와 학교도서관", "data/closed-school": "학교 기본",
         "data/facility-open": "학교 기본", "data/school-location": "학교 기본", "data/lifelong-facility": "평생교육", "data/lifelong-lecture": "평생교육"}
-COLS = ["이름", "기관", "갈래", "원천", "저장소", "폴더", "상태", "수집일", "기준일", "건수", "공간 단위", "연도 범위", "코드가 붙은 줄", "시군구를 아는 줄", "이용조건", "공개 가능 여부"]
-MUST = ["원천", "기준일", "건수", "공간 단위", "연도 범위", "코드가 붙은 줄", "이용조건", "공개 가능 여부"]
+COLS = ["이름", "기관", "갈래", "원천", "저장소", "폴더", "상태", "수집일", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "시군구를 아는 줄", "이용조건", "공개 가능 여부"]
+MUST = ["원천", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "이용조건", "공개 가능 여부"]
 ONE_TIME, NO_PLACE, UNREAD = "한 시점(연도 칸 없음)", "지역 칸 없음", "안 올린 표라 안 읽음"
+EMPTY, NO_TABLE, NOT_READ = "빈 표", "표로 안 풀림", "안 읽음"
 
 SCHOOL = re.compile(r"^(?:(?:초등|중|고등)?학교(?:명|이름|코드|명칭|ID)?|유치원(?:명|코드)?|정보공시학교코드|표준학교코드|폐교명|SCHOOL_(?:ID|NM)|SCHUL_(?:CODE|NM))$", re.I)
 UNITS = [("읍면동", re.compile(r"^(?:읍면동(?:명|코드)?|행정동(?:명|코드)?|법정동(?:명|코드)?)$")),
@@ -119,6 +122,20 @@ def look(tables, subject, places):
     return u, y or ONE_TIME, n
 
 
+def one_row(name, rows, pk="", i=0, noted=""):
+    """줄 하나가 무엇인지(collectors/unit.py 와 같은 규칙). 받을 때 적은 것, 사람이 보고 적은 것, 표를 읽은 것 차례. 못 읽은 표는 빈칸."""
+    if noted or not isinstance(rows, list):
+        return noted
+    if not rows:
+        return EMPTY
+    return (row_unit.seen(pk, i) if pk else "") or row_unit.look(list(rows[0]), rows, name, clean.people_table)[0]
+
+
+def kinds(found):
+    """표마다의 '줄 하나' 를 많은 것부터 한 칸에. 못 읽은 표가 하나라도 있으면 빈칸으로 두어 센다."""
+    return "" if not found or "" in found else " · ".join(k for k, _ in collections.Counter(found).most_common())
+
+
 def known_rows(folder):
     try:
         return sum(S.num(r["값"]) for r in read(os.path.join(folder, "by_sigungu.csv")) if r.get("시군구") and r.get("항목") in ("줄 수", "건수", "개수"))
@@ -144,31 +161,40 @@ def portal_row(job):
     m, d = S.load_json(p), os.path.dirname(p)
     if m.get("상태") in ("주소만", "표 아님"):   # 받은 것이 아니므로 대조표에만
         return None
-    tabs = []
-    for t in m.get("표", []):
+    tabs, found, lost = [], [], 0
+    for i, t in enumerate(m.get("표", []), 1):
         if t.get("파일"):
             f = os.path.join(d, str(t["파일"]))
             rows = read(f) if not str(t["파일"]).startswith("http") and os.path.exists(f) else t if "연도 범위" in t and "코드가 붙은 줄" in t else None
             tabs.append((t.get("칸") or [], rows))
+            found.append(one_row(m["자료"], rows, m["번호"], i, "" if rows == [] else t.get("줄 하나", "")))
+            lost += S.num(t.get("건수")) if rows == [] else 0   # 받은 줄이 있다고 적혔는데 올라간 표가 비었다
+        else:
+            found.append(t.get("줄 하나") or row_unit.PERSON)   # 안 올린 표. '줄 하나' 를 적기 전에 내린 것은 모두 사람 단위라 내렸다
     u, y, c = look(tabs, m["자료"], places)
     closed = m["상태"] in ("정리본 없음", "정리본 일부만")
     if closed and not y:
         y = UNREAD
+    can = can_open(m["이용조건"], m["상태"])
+    if closed and row_unit.PERSON not in found:
+        can = "아니오(줄 하나가 무엇인지 모름)"
     return {"이름": m["자료"], "기관": m["제공기관"], "갈래": m["갈래"], "원천": m["원천"], "저장소": "edu-data", "폴더": "data/portal/" + m["번호"],
-                "상태": m["상태"], "수집일": m["수집일"], "기준일": m["기준일"], "건수": m["건수"], "공간 단위": u or ("사람" if closed else ""), "연도 범위": y,
-                "코드가 붙은 줄": 0 if closed and c == "" else c, "시군구를 아는 줄": known_rows(d), "이용조건": m["이용조건"], "공개 가능 여부": can_open(m["이용조건"], m["상태"])}
+                "상태": m["상태"], "수집일": m["수집일"], "기준일": m["기준일"], "건수": S.num(m["건수"]) - lost, "줄 하나": kinds(found), "공간 단위": u or (("사람" if row_unit.PERSON in found else UNREAD) if closed else ""), "연도 범위": y,
+                "코드가 붙은 줄": 0 if closed and c == "" else c, "시군구를 아는 줄": known_rows(d), "이용조건": m["이용조건"], "공개 가능 여부": can}
 
 
 def world_rows(root):
+    """해외는 원천마다 한 줄. 사람 단위라 내리기로 한 표(personal_private.json)는 상태표가 바뀌기 전이라도 세지 않는다."""
     out = []
+    held = {k for k, v in ((S.load_json(os.path.join(root, "catalog", "personal_private.json")).get("자료") or {}).get("world") or {}).items() if v.get("통째로 비공개")}
     for p in sorted(glob.glob(os.path.join(root, "data", "world", "*", "meta.json"))):
         m, d = S.load_json(p), os.path.dirname(p)
-        items = [r for r in S.load_csv(os.path.join(d, "catalog.csv")) if r["상태"] == "성공"]
+        items = [r for r in S.load_csv(os.path.join(d, "catalog.csv")) if r["상태"] == "성공" and f"{os.path.basename(d)}/{r['id']}" not in held]
         if not items:
             continue
         days = [x.group(0) for r in items for x in [re.search(r"(?:19|20)\d\d-\d\d-\d\d", r["갱신일"])] if x]
         out.append({"이름": m["자료"], "기관": "", "갈래": "해외 교육 통계", "원천": S.link(m["원천"]), "저장소": "edu-data", "폴더": "data/world/" + os.path.basename(d),
-                    "상태": m["상태"], "수집일": m["수집일"], "기준일": max(days) if days else "원천에 갱신일 없음", "건수": sum(S.num(r["줄"]) for r in items), "공간 단위": "표마다 다름", "연도 범위": "표마다 다름",
+                    "상태": m["상태"], "수집일": m["수집일"], "기준일": max(days) if days else "원천에 갱신일 없음", "건수": sum(S.num(r["줄"]) for r in items), "줄 하나": "표마다 다름", "공간 단위": "표마다 다름", "연도 범위": "표마다 다름",
                     "코드가 붙은 줄": 0, "시군구를 아는 줄": "", "이용조건": m["이용조건"], "공개 가능 여부": can_open(m["이용조건"])})
     return out
 
@@ -185,11 +211,21 @@ def culture_row(job):
     d = os.path.join(repos, r["저장소"], r["폴더"] if r["폴더"].startswith("data/") else "data/" + r["폴더"])
     lic = re.sub(r"^공공데이터포털 이용허락범위: ", "", str(r["이용조건"]))
     u, y, c = "", str(r["연도 범위"] or ""), r["코드 붙은 줄"]
-    f = next((x for x in (os.path.join(d, "latest.csv.gz"), os.path.join(d, "list.csv"), os.path.join(d, "index.csv")) if os.path.exists(x)), "")
+    meta = S.load_json(os.path.join(d, "meta.json"))
+    names = ("latest.csv.gz", "list.csv", "index.csv", "items.csv") + (("by_sigungu.csv",) if r["폴더"] == "data/population" else ())
+    f = next((x for x in (os.path.join(d, n) for n in names) if os.path.exists(x)), "")
+    kind = row_unit.PERSON if "개인정보" in str(meta.get("정리본 안 둔 이유")) else ""
     if f:
         rows = read(f)
+        kind = kind or one_row(r["자료"], rows)
         lu, ly, lc = look([(list(rows[0]) if rows else [], rows)], r["자료"], places)
+        if f.endswith("items.csv") or r["폴더"] == "data/population":   # 회의일 칸, 달마다 쌓은 파일 이름과 기준 달
+            ly = years([x.get("회의일") for x in rows] if f.endswith("items.csv") else re.findall(r"by_sigungu_(\d{4})", " ".join(os.listdir(d))) + [r["기준일"]]) or ly
         u, y, c = lu, y or ly, max(S.num(c), lc)
+    else:   # 표를 안 올린 자료는 meta.json 에 적힌 칸 이름으로만 본다
+        cols = meta.get("남긴칸") or meta.get("남긴 칸") or []
+        u = unit(cols, [], r["자료"], places) if cols else ""
+        y = y or years(year_cols(cols)) or (ONE_TIME if cols and not any(YEAR.match(flat(k)) for k in cols) else "")
     old = {"미확인": "", "해당 없음": NO_PLACE}.get(r["공간 단위"], r["공간 단위"])
     if r["폴더"] in ("data/schoollib", "data/school-location", "data/closed-school"):
         old = "학교"
@@ -197,22 +233,31 @@ def culture_row(job):
     if r["폴더"] == "data/schoollib":   # 세 표(자료보유, 운영, 이용)의 줄을 모두 더한 수
         n = sum(S.load_json(os.path.join(d, "meta.json")).get("줄 수", {}).values())
     if "원본만" in str(r["상태"]):
-        old, y = old or "표로 안 풀림", y or "표로 안 풀림"
+        old, y, kind = old or NO_TABLE, y or NO_TABLE, kind or NO_TABLE
+        n = NO_TABLE if n == "" else n
     elif r["비공개로 옮김"] and not u:
         old, y = old or "비공개라 안 읽음", y or "비공개라 안 읽음"
+    if not f and not u and not old:
+        old = UNREAD
+    if not f:
+        y = y or UNREAD
+    can = can_open(lic, closed=bool(r["비공개로 옮김"]))
+    if can.startswith("예") and kind in (row_unit.PERSON, row_unit.UNKNOWN):   # 정리층이 사람 단위 자료를 읽지 않게. 못 가린 것도 '예' 로 두지 않는다
+        can = "아니오(사람 단위 자료)" if kind == row_unit.PERSON else "미확인(줄 하나가 무엇인지 모름)"
     return {"이름": r["자료"], "기관": r["자료"].partition("_")[0] if "_" in r["자료"] else "", "갈래": BASE.get(r["폴더"]) or S.axis(r["자료"]), "원천": S.link(r["원천"]) or r["원천"],
-                "저장소": r["저장소"], "폴더": r["폴더"], "상태": r["상태"], "수집일": r["수집일"], "기준일": r["기준일"], "건수": n,
+                "저장소": r["저장소"], "폴더": r["폴더"], "상태": r["상태"], "수집일": r["수집일"], "기준일": r["기준일"], "건수": n, "줄 하나": kind or NOT_READ,
                 "공간 단위": old if old and u in ("", NO_PLACE) or r["폴더"] in BASE else u, "연도 범위": y, "코드가 붙은 줄": c, "시군구를 아는 줄": known_rows(d), "이용조건": lic,
-                "공개 가능 여부": can_open(lic, closed=bool(r["비공개로 옮김"]))}
+                "공개 가능 여부": can}
 
 
 def compare(root, index):
     """후보(포털 교육 목록)마다 받았는지, 어디 있는지, 안 받았으면 왜인지."""
     state = {s["pk"]: s for s in S.load_csv(os.path.join(root, "data", "portal", "_state.csv"))}
-    have, down = collections.defaultdict(list), set()   # down: 받은 뒤에 사람 단위로 보고 내린 자료(_state.csv 에는 '성공' 으로 남음)
+    empty = {os.path.basename(r["폴더"]) for r in index if r["저장소"] == "edu-data" and r["줄 하나"] == EMPTY}
+    have, down = collections.defaultdict(list), {}   # down: 받은 뒤에 사람 단위로 보고 내린 자료(_state.csv 에는 '성공' 으로 남음)
     for r in index:
         if r["저장소"] == "edu-data" and r["상태"] == "정리본 없음":
-            down.add(os.path.basename(r["폴더"]))
+            down[os.path.basename(r["폴더"])] = r["공개 가능 여부"].partition("(")[2].rstrip(")")
         m = re.search(r"data\.go\.kr/data/(\d+)", r["원천"])
         if m and r["저장소"] != "edu-data":
             have[m.group(1)].append(f"{r['저장소']} {r['폴더']}")
@@ -224,7 +269,9 @@ def compare(root, index):
             got = {"성공": "받음", "바깥 링크": "안 받음", "주소만": "안 받음", "표 아님": "안 받음"}.get(s["상태"], "실패" if s["상태"] == "실패" else "받았으나 안 올림")
             at, why = ("edu-data data/portal/" + c["pk"], "") if got == "받음" else ("", s["비고"] or s["상태"])
             if got == "받음" and c["pk"] in down:
-                got, at, why = "받았으나 안 올림", "", "올리지 않음: 사람 단위 자료"
+                got, at, why = "받았으나 안 올림", "", "올리지 않음: " + down[c["pk"]]
+            elif got == "받음" and c["pk"] in empty:
+                got, at, why = "받았으나 안 올림", "", "올라간 표가 비어 있음(다시 받을 것)"
         elif c["pk"] in have:
             got, at = "문화 쪽에 있음", " · ".join(have[c["pk"]])
         elif c["이미 있음"]:
@@ -427,8 +474,9 @@ def fallen(old, new):
     """앞 판보다 건수가 20% 넘게 준 자료와 사라진 자료."""
     key = lambda r: (r["저장소"], r["폴더"], r["이름"])  # noqa: E731
     now, out = {key(r): r for r in new}, []
+    where = {key(r)[:2]: r for r in new}   # 이름만 바뀐 자료는 폴더로 찾는다
     for r in old:
-        a, n = S.num(r["건수"]), now.get(key(r))
+        a, n = S.num(r["건수"]), now.get(key(r)) or where.get(key(r)[:2])
         if n is None:
             out.append({"이름": r["이름"], "폴더": r["폴더"], "앞": a, "뒤": "없음"})
         elif a and S.num(n["건수"]) < a * 0.8:
@@ -462,7 +510,7 @@ def build(root, repos, private="", today=None, log=print):
     write(os.path.join(cat, "office_region.csv"), offices)
     count = lambda rows, k: dict(collections.Counter(r[k] for r in rows).most_common())  # noqa: E731
     meta = {"자료": "교육 자료 색인과 학교·행정구역 코드표", "만든 날": today, "만든 것": "tools/build_catalog.py",
-            "색인": {"건수": len(index), "저장소별": count(index, "저장소"), "갈래별": count(index, "갈래"), "공간 단위별": count(index, "공간 단위"), "공개 가능 여부별": count(index, "공개 가능 여부"),
+            "색인": {"건수": len(index), "저장소별": count(index, "저장소"), "갈래별": count(index, "갈래"), "줄 하나별": count(index, "줄 하나"), "공간 단위별": count(index, "공간 단위"), "공개 가능 여부별": count(index, "공개 가능 여부"),
                    "빈칸": {c: sum(r[c] in ("", None) for r in index) for c in MUST}, "미확인": {c: sum(str(r[c]).startswith("미확인") for r in index) for c in MUST}},
             "대조표": {"건수": len(cmp_), "받음 여부별": count(cmp_, "받음 여부")},
             "학교표": {"학교": len(schools), "시군구코드 붙음": sum(r["시군구코드"] != "" for r in schools), "학교알리미 코드 붙음": sum(r["학교알리미 코드"] != "" for r in schools),
@@ -471,6 +519,7 @@ def build(root, repos, private="", today=None, log=print):
                     "교육지원청": len({r["교육지원청코드"] for r in offices}), "교육지원청별 맞음": dict(collections.Counter({r["교육지원청코드"]: r["맞음"] for r in offices}.values()))},
             "폐교표": {"학교": len(closed), "시군구 앎": sum(r["시군구"] != "" for r in closed), "합쳐진 학교 앎": sum(r["합쳐진 학교"] != "" for r in closed), "출처마다 해가 다름": sum(r["출처마다 다른 해"] != "" for r in closed),
                     "학교 이름이 지워져 뺀 줄": dict(BLOTTED), "한계": "원천 폐교 자료를 합친 것. 교육청마다 싣는 범위가 달라 전체 폐교 수가 아님. 원천마다 이름을 달리 적은 학교(덕산초 대장분교장, 부천덕산초대장분교장)는 두 줄로 남음"},
+            "올라간 표가 빈 자료": [r["폴더"] for r in index if EMPTY in r["줄 하나"]],
             "건수가 20% 넘게 줄거나 사라진 자료": fallen(old, index)}
     with open(os.path.join(cat, "index.meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
