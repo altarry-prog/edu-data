@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean  # noqa: E402
 import portal_files as pf  # noqa: E402
 import release  # noqa: E402
+import unit  # noqa: E402
 import world  # noqa: E402
 
 NOTICE = gzip.compress("안내\n공개 기준에 맞지 않아 내린 표입니다\n".encode("utf-8-sig"), mtime=0)
@@ -47,7 +48,7 @@ def portal(d, pk, http, put, body):
     meta = load(os.path.join(d, "meta.json"), None)
     if not meta:
         return None
-    for p in meta["표"]:
+    for i, p in enumerate(meta["표"], 1):
         u = p.get("파일") or ""
         far = u.startswith("http")
         if not u or (far and body):
@@ -59,6 +60,7 @@ def portal(d, pk, http, put, body):
                 old = f.read()
         rows = list(csv.DictReader(io.StringIO(plain(old).decode("utf-8-sig"), newline="")))
         good, gone, n, why = clean.clean(rows, pk, meta["자료"])
+        p["줄 하나"], why = unit.gate(pk, i, good, gone + p.get("뺀 칸", []), meta["자료"], why)
         if why:
             if far:
                 put(*u.split("/")[-2:], NOTICE)
@@ -100,7 +102,18 @@ def foreign(d, name, r, http, put, body):
         with open(f, "rb") as h:
             old = h.read()
     raw = plain(old)
-    z, _, gone, n = world.tidy(raw, ",", world.SOURCES[name][5], world.CHINESE.get(name, ()))
+    try:
+        why = world.private(name, r["id"])
+        if why:
+            raise world.Skip(why)
+        z, lines, gone, n = world.tidy(raw, ",", world.SOURCES[name][5], world.CHINESE.get(name, ()), name in world.FRENCH)
+    except world.Skip as e:   # 통째로 내릴 표
+        if far:
+            put(*r["자리"].split("/")[-2:], NOTICE)
+        else:
+            os.remove(f)
+        r.update({"상태": "목록만", "자리": "", "줄": "", "크기": "", "비고": str(e)})
+        return
     if gzip.decompress(z) == raw:
         return
     if far:
@@ -108,7 +121,7 @@ def foreign(d, name, r, http, put, body):
     else:
         with open(f, "wb") as h:
             h.write(z)
-    r.update({"크기": len(z), "뺀 칸": " | ".join(x for x in [r["뺀 칸"], *gone] if x)[:200], "가린 칸": int(r["가린 칸"] or 0) + n})
+    r.update({"줄": lines, "크기": len(z), "뺀 칸": " | ".join(x for x in [r["뺀 칸"], *gone] if x)[:200], "가린 칸": int(r["가린 칸"] or 0) + n})
 
 
 def run(root=world.ROOT, http=world.get, put=release.replace, body=False, today=None, log=print):

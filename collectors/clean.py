@@ -31,7 +31,7 @@ GENERIC = re.compile(r"^(?:남|여|남자|여자|계|합계|총계|소계|전체
                      r"_(?:남|여|계)$|(?:학생|장애)$|(?:참여|현재|재실)\s*인원(?:\s*계)?$")
 NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|(?<!지원)건수|개소|면적|금액|비용|단가|예산|비율|율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원(?![내외]_?변동)|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|수용")
 CTX = re.compile(rf"{_KID}|학년|학급|대학\(원\)생|장학[금생]|장학사업")
-AID = re.compile(r"(?:대출|수혜|누적관리)인원수?(?:\(명\))?$|지원인원\(건수\)$")   # 장학금과 학자금 대출을 받은 학생 수. 입시의 지원 인원은 아니다
+AID = re.compile(r"(?:대출|수혜|누적관리)인원수?(?:\(명\))?$|지원인원\(건수\)$|^(?:멘티|선발자)\s*수$")   # 장학금과 학자금 대출을 받은 학생 수. 입시의 지원 인원은 아니다
 VALUE = re.compile(r"^(?:값|수|수치|수치값|데이터|데이터값|통계값|인원|인원수|명|data|value)(?:\(명\))?$", re.I)
 KID_ITEM = re.compile(r"(?:학생|원아|유아|아동|재학생|졸업|입학|학업중단).*(?:수|인원|자|생)|^(?:학생|원아)$")
 TOTAL = re.compile(r"^\s*(?:합\s*계|총\s*계|소\s*계|계|전\s*체)\s*$")
@@ -76,6 +76,34 @@ def not_person(v, m, col=""):
 
 
 TITLE = re.compile(r"도서명|책\s*제목|서명|저작|작품|자료명")
+
+
+# 직책 뒤에 조사가 붙은 이름: '홍길동 교장은', '홍길동 작가와 함께'. 책 제목 속 저자와 역사 인물이 훨씬 많아서 강좌, 행사, 보도자료, 게시글 표에서만 지운다(2026-12-24 팀장 결정)
+JOSA_TABLE = re.compile(r"강좌|행사|보도\s*자료|게시(?:글|물|판)|프로그램")
+JOSA_SKIP = re.compile(r"도서\s*(?:현황|목록|정보|대출)|소장|전자책|한국사|역사|합성\)?\s*데이터|학습데이터|폐교|연혁")
+JOSA_COL = re.compile(r"도서|교재|서명|저자|연혁|저작|작품")
+_JOSA_ROLE = rf"(?:{_ROLE}|작가|박사|대표|감독|화백|시인|기자|아나운서|명인|명장|변호사|셰프|씨)"
+_JOSA = r"(?:으로|에게서|에게|께서|께|이랑|이라|이신|이자|이며|이|가|을|를|은|는|의|과|와|도|로|랑|만|님)"
+JOSA_NAME = re.compile(rf"(?<![가-힣])(?P<n>[가-힣]{{3}})(?P<r>\s*{_JOSA_ROLE}(?:님)?{_JOSA})(?![가-힣]{{2}})")
+JOSA_NOT = re.compile(r"[된한의인는할던년적을를와과대째로해하]$|^(?:고등학|초등학|유치원|지역|현장|방문|여성|남성|선배|주민|우리)|^(?:한국어|지구촌|심리학|이야기|최연소)$|"
+                      r"^(?:윤동주|김홍도|신윤복|조광조|정약용|이순신|안중근|유관순|방정환|김소월|한용운|이육사|정지용|강세황|박병선|신사임|이상화|김유정|박경리|이중섭|박수근|백남준|안창호|이승만|장영실|허난설|김정희|이효석|현진건|정몽주|이성계)$")   # 돌아가신 분
+
+
+def josa_table(name):
+    return bool(JOSA_TABLE.search(name) and not JOSA_SKIP.search(name))
+
+
+def scrub_josa(v, col=""):
+    """고른 표에서만 부른다(josa_table). 책과 교재 칸은 둔다."""
+    if not isinstance(v, str) or len(v) < 6 or JOSA_COL.search(str(col)):
+        return v
+
+    def sub(m):
+        w = m["n"]
+        if not personal.is_name(w) or NOT_NAME.search(w) or JOSA_NOT.search(w) or WRONG_CUT.fullmatch(w) or (w.endswith("분") and m["r"].startswith("교장")):
+            return m[0]
+        return personal.GONE + m["r"]
+    return JOSA_NAME.sub(sub, v)
 
 
 def scrub_names(v, col=""):
@@ -204,6 +232,8 @@ def clean(rows, pk, name=""):
         return [], cols, 0, "사람마다 한 줄인 자료로 보임"
     keep = [c for c in cols if not DROP.search(str(c)) and not wordy(rows, c)]
     out = [{k: scrub_names(scrub(r.get(k, "")), k) for k in keep} for r in rows]
+    if josa_table(name):
+        out = [{k: scrub_josa(v, k) for k, v in r.items()} for r in out]
     out, gone, why = personal.apply("portal_files", pk, out)
     if why:
         return [], cols, 0, why
