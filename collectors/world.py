@@ -35,16 +35,18 @@ SMALL = 100 * 1024              # 묶은 뒤 이보다 크면 Release 로
 SOURCE_FULL = 5 * 1024 * 1024   # 원천 하나가 저장소 본문에 쓰는 자리. 차면 그 뒤는 모두 Release 로
 RAW_MAX = 500 * 1024 * 1024
 RETRY_DAYS = 7
+NOTICE = gzip.compress("안내\n공개 기준에 맞지 않아 내린 표이거나 자리를 옮긴 표입니다\n".encode("utf-8-sig"), mtime=0)
 csv.field_size_limit(1 << 30)     # 지도 도형이 든 칸은 13만 글자를 넘는다
 CAT = ["id", "제목", "갱신일", "이용조건", "주소", "상태", "줄", "크기", "자리", "뺀 칸", "가린 칸", "비고", "수집일"]
 EDU = re.compile(r"educat|school|pupil|student|teacher|kindergarten|early childhood|childcare|literacy|apprentic|universit|tertiary|"
                  r"vocational|lifelong|adult learning|\bPISA\b|\bTALIS\b|\bPIAAC\b", re.I)
-DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|\bfax\b|e-?mail|courriel|latitude|longitude|coordonn|coordinates|coord_?[xy]|g[ée]o_?(?:point|loc|shape)|^position$|^lat$|^lon$|^lng$|"
+DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|(?<![a-z])fax(?![a-z])|e-?mail|courriel|latitude|longitude|coordonn|coordinates|coord_?[xy]|g[ée]o_?(?:point|loc|shape)|^position$|^lat$|^lon$|^lng$|"
                   r"principal_?name|head_?(?:teacher|name)|contact|nom_(?:du_)?(?:chef|directeur|responsable)|telefoon|^x$|^y$|"
                   r"pr[ée]nom|^nom$|^nom_(?:de_famille|naissance|usage)|nom_pr[ée]|first_?name|last_?name|surname|full_?name|orcid|idref|auteur|laur[ée]at|"
                   r"charg[ée]_de|voornaam|achternaam|校長|校长|負責人|聯絡|電話|傳真|經度|緯度|supervisor|chairman|"
                   r"(?<![a-z])phone|faxnumm|^mail(?:_|$)|_mail$|传真|电话|联络|联系(?:人|电话)|负责人|经度|纬度|姓名|主持人|供應商名稱|^latlng$|^long$|"
-                  r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$|officer\s*/\s*member|作者$|得獎者|獲獎者|受獎人|指導(?:教師|老師)$|開課老師|教師名稱|董事長|總機|手機|^equip_prop_nom$", re.I)
+                  r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$|officer\s*/\s*member|作者$|得獎者|獲獎者|受獎人|指導(?:教師|老師)$|開課老師|教師名稱|董事長|總機|手機|^equip_prop_nom$|"
+                  r"(?<![a-z])vp_name|專線|市話|local ?call|信箱|得獎同學|獲獎人員|團隊名單|課程教師|指導教授|填表人|出席委員|^主席$|同等職位人員職稱", re.I)
 FAMILY = re.compile(r"^(?:father|mother|p[èe]re|m[èe]re|vader|moeder|父親|母親)(?:['_ ]?s?[_ ]?name)?$", re.I)   # 부모 이름 칸이 있으면 사람마다 한 줄인 자료
 # 칸 이름이 그냥 name 이어도 값이 사람 이름 꼴이면 뺀다: 'Mr. PANG Chor-fu', 'Abbott, Arthur', 'HO Yin-ping', 'Nelly DUPONT'
 PERSON = re.compile(r"^(?:(?:The )?(?:Hon|Dr|Mr|Mrs|Ms|Miss|Prof|Professor|Rev|Sir|Mme|Mlle)\b\.? ?\S+.{0,40}|[A-Z][A-Za-z'-]+, (?:[A-Z][a-z]+|[A-Z]\.?)(?: [A-Z][a-z.]*)*(?:\|.*)?|"
@@ -56,14 +58,24 @@ KID_NOT = re.compile(r"taux|pour_?cent|percent|rate|ratio|pct|code|year|ann[ée]
 
 # 성씨 한 자와 이름 한두 자. 高雄市, 高中職 같은 지명과 학교급은 끝 글자로 가른다
 ZH_NAME = re.compile(r"[陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴][\u4e00-\u9fff○Ｏ*]{1,2}(?<![市縣區鄉鎮校部會院所系科班職中小學社館處局府園])")
+# 보조금과 지급 내역의 '받은 곳' 칸: 기관이 훨씬 많아 40% 규칙에 안 걸리고, 사람은 두세 글자나 '○○協會王小明' 꼴로 섞여 있다. 원천이 이미 가린 이름(王○明)은 둔다
+ZH_PAYEE = re.compile(r"受款(?:人|單位)|受補\s*[(（]?捐?\s*[)）]?\s*助\s*(?:單位|對象)(?!所)")
+_ZH_SUR = ("陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇葉莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯曹薛丁卓馬阮董溫唐藍石蔣古紀姚連馮歐程湯田康姜汪白鄒尤"
+           "巫鐘黎涂龔嚴韓袁金童陸夏柳凃邵")
+_ZH_ORG = "市縣區鄉鎮校部會院所系科班職小學社館處局府園署司室團黨店行廠隊場"
+ZH_SOLO = re.compile(rf"(?:[\u4e00-\u9fff]{{2,3}}|(?:歐陽|張簡|范姜|司馬|諸葛|上官)[\u4e00-\u9fff]{{1,2}})(?<![{_ZH_ORG}])")
+ZH_TAIL = re.compile(rf"(?<=[會社校院所部心學館團司])[{_ZH_SUR}][\u4e00-\u9fff]{{2}}(?<![{_ZH_ORG}])$")
+ZH_TEXT = re.compile(rf"[{_ZH_SUR}][\u4e00-\u9fff]{{2}}(?=老師|教授|等\d+名)|(?<=教師)[{_ZH_SUR}][\u4e00-\u9fff]{{2}}(?=[)）至經支、\d]|$)")   # 같은 표의 적요 칸: '商借王小明老師至本署'
+ZH_TEXT_NOT = re.compile(r"[國高][中小職]|輔導|學校|補救|兼任|代[理課]|鐘點")
 AT_LEAST = 8
 # 프랑스 전화: '01 23 45 67 89', '01.23.45.67.89', '0123456789', '+33 1 23 45 67 89'. 띄운 꼴이 넷 다 같아야 전화다(날짜 '08/07/23-22/07/23' 는 섞여 있다)
 _GAP = r"[ \u00a0\u2009\u202f]"
-_ANY = r"[ \u00a0\u2009\u202f.-]*"
+_ANY = r"[ \u00a0\u2009\u202f.\u2010\u2013-]*"
 FR_PHONE = re.compile(rf"(?<!\d)(?:(?:\+|(?<![\w.,])00){_GAP}?33{_ANY}(?:\(0\))?{_ANY}(?:\([1-9]\)|0?[1-9])(?:{_ANY}\d\d){{4}}|"
                       rf"0[1-9](?:(?:{_GAP}{{1,3}}\d\d){{4}}|(?P<s>{_GAP}{{0,3}}[./_-]?{_GAP}{{0,3}})\d\d(?:(?P=s)\d\d){{3}})|0[67](?:[ .]\d\d){{4}}|"
                       rf"0[1-9](?:\d\d(?:{_GAP}\d\d){{3}}|{_GAP}\d{{4}}{_GAP}\d{{4}}))(?!\d)")
-FR_TEL = re.compile(rf"((?:T[ée]l(?:[ée]phone)?|Fax|Phone)[\s:.]*)\(?\+?33\)?{_ANY}(?:\(0\))?{_ANY}[1-9](?:{_ANY}\d){{8}}(?!\d)", re.I)
+FR_TEL = re.compile(rf"((?:T[ée]l(?:[ée](?:phone|copie(?:ur)?))?|Fax|Phone)[\s:.]*)\(?\+?33\)?{_ANY}(?:\(0\))?{_ANY}[1-9](?:{_ANY}\d){{8}}(?!\d)", re.I)
+FR_INTL = re.compile(r"(?<![\w+])\+\s?33(?!\.\d{3})(?:[\s()./_\u2010\u2013-]*\d){8,10}(?!\d)")   # '+33-1/44-32-34-34' 처럼 끊는 자리가 제각각인 국제 번호
 FR_LOOSE = re.compile(r"(?<!\d)0[1-9](?:[\s./_,-]{0,3}\d){8}(?!\d)")   # 신청 방법 칸: 전화, 메일, 주소만 적는 칸이라 띄운 꼴을 따지지 않는다
 FR_CONTACT = re.compile(r"^(?:outils|lien)_d_inscription$")
 _FR_MAYBE = re.compile(r"0[1-9]|33")
@@ -97,7 +109,7 @@ def fr_phone(v, col=""):
         return "[전화 지움]"
     if FR_CONTACT.match(col):
         v = ", ".join(x if "http" in x else FR_LOOSE.sub("[전화 지움]", x) for x in FR_LOOSE.sub(lambda m: "[전화 지움]" if "," in m[0] else m[0], v).split(", "))
-    return FR_PHONE.sub(sub, FR_TEL.sub(r"\1[전화 지움]", v))
+    return FR_PHONE.sub(sub, FR_INTL.sub("[전화 지움]", FR_TEL.sub(r"\1[전화 지움]", v)))
 
 
 def private(name, i, path=None):
@@ -519,6 +531,20 @@ CHINESE = {"hongkong": ("big5hkscs", "gb18030"), "taiwan": ("big5hkscs", "gb1803
 FRENCH = ("france", "france_sup")
 
 
+def zh_payee(v):
+    """'받은 곳' 칸의 값 하나: 기관은 두고 사람 이름만 지운다."""
+    w = re.sub(r"\s+", "", v)
+    if w == "無":
+        return v
+    if ZH_SOLO.fullmatch(w):
+        return clean.personal.GONE
+    return ZH_TAIL.sub(clean.personal.GONE, v.rstrip()) if ZH_TAIL.search(w) else v
+
+
+def zh_text(v):
+    return ZH_TEXT.sub(lambda m: m[0] if ZH_TEXT_NOT.search(m[0]) else clean.personal.GONE, v)
+
+
 def coord_cols(cols, rows):
     """값의 절반 넘게 '위도, 경도' 꼴인 칸 번호."""
     out = set()
@@ -551,6 +577,7 @@ def tidy(b, sep=",", org=False, alt=(), french=False):
     if any(re.search(r"reason for travel", c, re.I) for c in cols):   # 직원 출장 내역: 줄마다 직원 이름
         keep = [i for i in keep if cols[i].strip().lower() != "name"]
     who = {n for n, i in enumerate(keep) if i in zh_people(cols, first)} if alt else set()
+    pay = [n for n, i in enumerate(keep) if alt and ZH_PAYEE.search(cols[i])]
     tax = [n for n, i in enumerate(keep) if alt and TAX_ID.search(cols[i])]
     kid = [n for n, i in enumerate(keep) if org and KID.search(cols[i]) and not KID_NOT.search(cols[i])]
     out, lines, hid = io.BytesIO(), 0, 0
@@ -566,6 +593,8 @@ def tidy(b, sep=",", org=False, alt=(), french=False):
             for n in who:
                 if ZH_NAME.fullmatch(re.sub(r"\s+", "", r[n])):
                     r[n] = clean.personal.GONE
+            if pay:
+                r = [zh_payee(v) if n in pay else zh_text(v) for n, v in enumerate(r)]
             for n in tax:
                 if ZH_PHONE.fullmatch(r[n]):
                     r[n] = "[전화 지움]"
@@ -615,6 +644,15 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
         log(f"[{name}] {meta['상태']} {meta['비고']}")
         return meta
     rows, size, done, bad, note = [], 0, 0, 0, ""
+
+    def lower(was, r):
+        """Release 에 있던 표가 본문으로 옮겨 가거나 내려가면 옛 파일을 안내 한 줄로 덮는다. 두면 옛 규칙으로 거른 표가 계속 공개된다."""
+        if not was.startswith("http") or r["자리"] == was:
+            return
+        try:
+            put(*was.split("/")[-2:], NOTICE)
+        except Exception as e:  # noqa: BLE001  받은 표는 그대로 두고 적기만 한다
+            r["비고"] = f"Release 옛 파일 못 덮음: {str(e)[:60]}"
     for x in items:
         r = {k: old.get(x["id"], {}).get(k, "") for k in CAT}
         same = r["갱신일"] == x["갱신일"]
@@ -643,7 +681,7 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             r["상태"] = r["상태"] or "대기"
             continue
         done += 1
-        r["수집일"] = today
+        r["수집일"], was = today, r["자리"]
         try:
             if x["이용조건"] and (CLOSED.search(x["이용조건"]) or not OPEN.search(x["이용조건"])):
                 raise Skip("이용조건이 열려 있지 않음")
@@ -661,9 +699,13 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
                     h.write(z)
                 size += len(z)
             r.update({"상태": "성공", "자리": where, "줄": lines, "크기": len(z), "뺀 칸": " | ".join(gone)[:200], "가린 칸": hid, "비고": ""})
+            lower(was, r)
             bad = 0
         except Skip as e:
-            r.update({"상태": "목록만", "비고": str(e)})
+            r.update({"상태": "목록만", "자리": "", "비고": str(e)})
+            if os.path.exists(f):   # 앞서 본문에 둔 것도 내린다
+                os.remove(f)
+            lower(was, r)
         except Exception as e:  # noqa: BLE001  표 하나 실패는 적고 넘어간다. 앞서 받은 파일은 둔다
             r.update({"상태": "실패", "비고": f"{type(e).__name__}: {str(e)[:110]}"})
             bad += 1

@@ -533,6 +533,59 @@ class World(unittest.TestCase):
         self.assertEqual(gzip.decompress(z).decode().split(), ["學校,食材供應商統編", "甲,18010775", "乙,[전화", "지움]", "丙,[전화", "지움]"])
         self.assertEqual(gone, ["學校總機"])
 
+    def test_people_among_payees(self):
+        """대만 보조금 내역: 기관이 거의 다여도 사람 이름은 지우고, 기관과 원천이 가린 이름은 둔다. 이름은 지어낸 것."""
+        orgs = [f"第{i}高級中學" for i in range(30)] + ["教育部", "曉劇場", "矯正署", "無", "許○瑋"]
+        b = ("日期,摘要,受款單位,金額\n" + "".join(f"1,補助經費,{w},9\n" for w in orgs) + "1,慰問金,段小明,9\n1,補助,某某協會王小明,9\n1,補助,歐陽小明,9\n"
+             "1,商借光明高中林小明老師至本署,新北市政府,9\n1,商借教師陳小華至本署,新北市政府,9\n1,商借何小玲等3名教師,新北市政府,9\n"
+             "1,國中兼任輔導教師鐘點費,新北市政府,9\n1,國立宜蘭高中等20所,新北市政府,9\n").encode()
+        t = gzip.decompress(world.tidy(b, ",", True, world.CHINESE["taiwan"])[0]).decode()
+        for w in ("小明", "小華", "小玲"):
+            self.assertNotIn(w, t)
+        for w in orgs + ["某某協會[", "國中兼任輔導教師鐘點費", "國立宜蘭高中等20所", "光明高中[", "老師至本署"]:
+            self.assertIn(w, t)
+        self.assertEqual(t.count("[이름 지움]"), 6)
+
+    def test_french_international_numbers(self):
+        for v in ("Fax: +33-1/00-00-0000, E", "Tel: +33 00 00 00 00", "phone:+33 (0)300 000 000", "Télécopieur : (+33) 2 00 00 00 00"):
+            self.assertIn("[전화 지움]", world.fr_phone(v), v)
+        for v in ("lat +33.1234567890", "code a+331234567890"):
+            self.assertEqual(world.fr_phone(v), v)
+
+    def test_more_contact_columns(self):
+        for c in ("fax_no", "fax_no_2", "first_vp_name", "服務專線", "市話", "LocalCall Service", "電子信箱", "得獎同學", "團隊名單", "課程教師", "指導教授", "出席委員", "主席"):
+            self.assertTrue(world.DROP.search(c), c)
+        for c in ("教師專長", "獲獎學校", "指導教師數", "主席國", "halifax"):
+            self.assertFalse(world.DROP.search(c), c)
+        self.assertEqual(clean.scrub_mail("a.b@é-univ.fr, c@d_e.com, https://x.org/@48.85,2.3"), "[메일 지움], [메일 지움], https://x.org/@48.85,2.3")
+
+    def test_old_release_file_is_covered(self):
+        """Release 에 있던 표가 본문으로 옮겨 가거나 내려가면 옛 파일을 안내로 덮는다. 못 덮어도 받은 표는 남는다."""
+        put = []
+        with tempfile.TemporaryDirectory() as d:
+            j = os.path.join(d, "data", "world", "x")
+            os.makedirs(j)
+            old = [{"id": i, "갱신일": "1", "상태": "성공", "자리": f"https://r/download/world-x/{i}.csv.gz", "수집일": "2026-12-01"} for i in ("a", "b")]
+            pf.write_csv(os.path.join(j, "catalog.csv"), old, world.CAT)
+            make = lambda h: [world.item("a", "가", "2", load=lambda: b"a,b\n1,2\n"), world.item("b", "나", "2", load=lambda: b"FATHER,b\n1,2\n")]  # noqa: E731
+            world_run(make, d, put=lambda t, n, b: put.append((t, n, b)))
+            self.assertEqual(put, [("world-x", "a.csv.gz", world.NOTICE), ("world-x", "b.csv.gz", world.NOTICE)])
+            cat = world.read_cat(os.path.join(j, "catalog.csv"))
+            self.assertEqual([(r["상태"], r["자리"]) for r in cat.values()], [("성공", "본문"), ("목록만", "")])
+
+    def test_left_release_files(self):
+        """recheck.json '남은 Release': 지금 쓰는 파일은 건드리지 않고 한 번만 덮는다."""
+        put = []
+        with tempfile.TemporaryDirectory() as d:
+            j = os.path.join(d, "data", "world", "x")
+            os.makedirs(j)
+            os.makedirs(os.path.join(d, "catalog"))
+            pf.write_csv(os.path.join(j, "catalog.csv"), [{"id": "a", "상태": "성공", "자리": "https://r/download/world-x/a.csv.gz"}], world.CAT)
+            reclean.save(os.path.join(d, "catalog", "recheck.json"), {"판": "1", "남은 Release": ["world-x/a.csv.gz", "world-x/b.csv.gz"]})
+            for _ in range(2):
+                self.assertEqual(reclean.run(d, http=None, put=lambda *a: put.append(a), log=lambda *_: None), {})
+            self.assertEqual(put, [("world-x", "b.csv.gz", world.NOTICE)])
+
     def test_paged_list_is_ordered_and_unique(self):
         """프랑스 목록: 순서를 정해 부르고, 쪽이 겹쳐 두 번 온 것은 한 번만 적는다."""
         seen = []

@@ -22,7 +22,7 @@ import release  # noqa: E402
 import unit  # noqa: E402
 import world  # noqa: E402
 
-NOTICE = gzip.compress("안내\n공개 기준에 맞지 않아 내린 표입니다\n".encode("utf-8-sig"), mtime=0)
+NOTICE = world.NOTICE
 
 
 def plain(b):
@@ -164,6 +164,20 @@ def run(root=world.ROOT, http=world.get, put=release.replace, body=False, today=
                 w = csv.DictWriter(h, world.CAT, extrasaction="ignore")
                 w.writeheader()
                 w.writerows(cat.values())
+    if not body:   # 본문으로 옮겨 간 뒤 Release 에 남은 옛 파일. 지금 쓰는 주소면 건드리지 않는다
+        j, live = os.path.join(root, "data", "world"), set()
+        for name in os.listdir(j) if want.get("남은 Release") and os.path.isdir(j) else []:
+            live |= {"/".join(r["자리"].split("/")[-2:]) for r in world.read_cat(os.path.join(j, name, "catalog.csv")).values() if r["자리"].startswith("http")}
+        for u in want.get("남은 Release", []):
+            k = f"release/{u}"
+            if k in seen or u in live:
+                continue
+            try:
+                put(*u.split("/"), NOTICE)
+                seen.add(k)
+            except Exception as e:  # noqa: BLE001
+                bad[k] = f"{type(e).__name__}: {str(e)[:100]}"
+            log(f"{k} {bad.get(k, '끝')}")
     if not body and want:
         if state:
             pf.write_csv(os.path.join(base, "_state.csv"), sorted(state.values(), key=lambda s: s["pk"]), pf.STATE)
