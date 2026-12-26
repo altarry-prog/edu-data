@@ -44,5 +44,36 @@
   "3072929": "집계",
   "3077669": "기관과 시설",
   "3077936": "과정과 행사"
- }
+ },
+ "문화 쪽 설명": "문화 쪽 저장소의 자료를 직접 보고 적은 '줄 하나'(tools/build_catalog.py 만 읽음). 열쇠는 색인의 '폴더'. 규칙보다 앞선다. '칸만 봄' 에 든 것은 표가 본문에 없어 meta.json 의 칸 이름으로만 정한 것",
+ "문화 쪽 본 것": {
+  "data/15049654": "글",
+  "data/15072237": "사람",
+  "data/15072241": "사람",
+  "data/15088671": "기관과 시설",
+  "data/15091075": "기관과 시설",
+  "data/15091099": "책과 자료",
+  "data/15095828": "집계",
+  "data/15134342": "사람",
+  "data/15134350": "사람",
+  "data/15153049": "사람",
+  "data/15153453": "책과 자료",
+  "data/15154117": "사람",
+  "data/15159265": "지역과 때",
+  "data/intl/ee": "집계",
+  "data/school_zones": "지역과 때 · 기관과 시설",
+  "data/schoollib-teachers": "집계",
+  "dg/15061492-2-organListV3": "기관과 시설",
+  "dg/15062530-1-gyeongnamintangibleculturaleducenterlist": "기관과 시설",
+  "dg/15074498-1-getFinancialEducationContentsInfo": "책과 자료",
+  "dg/15085519-1-getLearningCourseInfo": "과정과 행사",
+  "dg/15098473-1-sj-00000890": "기관과 시설",
+  "dg/15109406-2-getEducationCourse": "과정과 행사",
+  "dg/15109545-2-getRuralEducationCenterVillage": "기관과 시설"
+ },
+ "칸만 봄": [
+  "data/15091099",
+  "data/15153049",
+  "data/15153453"
+ ]
 }
