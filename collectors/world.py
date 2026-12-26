@@ -3,7 +3,7 @@
 - 원천: 아래 SOURCES. 원천마다 목록을 전부 catalog.csv 로 남기고, 열린 이용조건의 표를 받는다.
 - 결과: data/world/<원천>/ 에 <표>.csv.gz, catalog.csv(목록과 받은 상태), meta.json. 전체는 data/world/meta.json
 - 묶은 크기가 1MB 를 넘는 표는 이 저장소의 Release `world-<원천>` 에 두고, catalog.csv '자리' 칸에 주소를 적는다(저장소가 커지지 않게).
-- 연락처, 좌표, 사람 이름 칸은 뺀다. 학교 단위 자료가 섞인 원천(기관=True)은 학생 수 10명 미만도 가린다.
+- 연락처, 좌표, 사람 이름 칸은 뺀다. 학교 단위 자료가 섞인 원천(기관=True)과 학교 칸이 있는 표는 학생 수 10명 미만도 가린다.
 - 원천끼리는 함께, 한 원천 안에서는 하나씩 쉬어 가며 받는다. 표 하나, 원천 하나가 실패해도 나머지는 끝까지 간다.
 - 이어받기: 원천 갱신일이 같으면 다시 받지 않는다. 실패는 7일 뒤 다시(원천이 아니라 Release 에 못 올린 것은 다음 실행에 바로).
 사용: python3 collectors/world.py [--only uis,oecd] [--minutes 80] [--max 0]
@@ -60,6 +60,40 @@ ZH_KID = re.compile(r"[學学]生|[男女]生計|港澳生|先修生|[學学][�
 ZH_COUNT = re.compile(r"人[數数次]")
 ZH_KID_NOT = re.compile(r"教師|助教(?!保)|(?:核定|招生)(?!.*實際註冊)|招收|教师|職員|教職|老師|教授|講師|志工|外賓|報考|錄取|率|%|％|比|平均|名額(?!之實際)|班級|班[數数]|代[碼码號]|編號|名[稱称]|[說説]明|[備备][註注]|類[別型]|类[别型]|性別|性别|有無|床|金額|經費|費用|元|面積|校數|校数|連線|年度$|日期|網址")
 ZH_SCHOOL = re.compile(r"學校(?:名稱|代碼|編號|別)|学校(?:名称|编号)|^學校$|校名|校別|系所|科系|科別|學生|学生|畢業生|僑生")
+# 원천이 '기관 단위' 가 아니어도 학교 칸이 있는 표가 있다(영국 학교별 성적과 진로, 싱가포르 폴리테크닉). 그런 표에서는 학교가 적힌 줄의 학생 수를 본다
+SCHOOL = re.compile(r"^school_(?:name|urn|laestab)$|^trust_name$|course_code$|^instellings(?:code|naam)$", re.I)
+NO_SCHOOL = {"", "z", "x", "c", "total", "all schools"}   # 나라나 시도 합계 줄의 학교 칸
+SCHOOL_KID = re.compile(r"pupil|student|cohort_count|entries_count|number_achieving|inscope_count|eligible_(?:boys|girls)|enrol|intake|(?:_9[1457]|_entering|_engmath|_slotfill)_total$|"
+                        r"^(?:dip)?(?:man|vrouw)_?\d{4}$|^jaar_\d{4}$|^(?:bbl|bolvt|boldt|ex|entree|bovensectoraal)$|^sectorkamer_|^niet_gespecificeerd|^instroom (?:mbo|opleiding)$|^totaal mbo$", re.I)
+SCHOOL_NOT = re.compile(r"percent|ratio|teacher|average|_sum$|code|name|naam|institution|school_count|description|status|score|level$|year_group$", re.I)
+_WORD = re.compile(r"count|percent(?:age)?|total|number|students?|pupils?|eligible|published|_")   # '12명' 칸과 '40%' 칸의 이름을 견줄 때 떼는 말
+_TWIN = ((re.compile(r"boys"), "girls"), (re.compile(r"withenglishasfirstlanguage"), "witheal"), (re.compile(r"not(?=disadv)"), ""))
+
+
+def small(v):
+    """학교 단위 학생 수 칸의 값. 전일제로 환산한 수('8.4')도 센다."""
+    n = clean.number(v)
+    return n if n is not None else float(v) if re.fullmatch(r"\d+\.\d+", v.strip()) else None
+
+
+def twins(cols, kid):
+    """학생 수 칸마다 함께 가릴 칸: (비율과 합계 칸, 빼면 드러나는 짝 칸). 비율은 분모와 곱하면 학생 수가 되고, 여학생 수는 남학생 수와 짝이다."""
+    stem = {n: _WORD.sub("", c.strip().lower()) for n, c in enumerate(cols)}
+    rate = {n: [m for m, c in enumerate(cols) if m not in kid and "percent" in c.lower() and stem[m] == stem[n]] for n in kid}
+    for n in kid:
+        if not stem[n]:   # 줄 전체의 학생 수: 합계를 평균으로 나누면 다시 나온다
+            rate[n] += [m for m, c in enumerate(cols) if c.lower().endswith("_sum")]
+    pair = {n: [] for n in kid}
+    for n in kid:
+        for a, b in _TWIN:
+            if a.search(stem[n]):
+                for m in kid:
+                    if stem[m] == a.sub(b, stem[n]):
+                        pair[n].append(m)
+                        pair[m].append(n)
+    return rate, pair
+
+
 ZH_TEL = re.compile(r"((?:電話|傳真|电话|传真|手機)\s*[:：]?\s*)[(（+]?\d[\d()（） -]{6,}\d(?:\s*(?:#|轉|分機)\s*\d+)?")   # 비고 글 속의 전화
 
 
@@ -590,6 +624,13 @@ def tidy(b, sep=",", org=False, alt=(), french=False):
     if org and alt:
         near = any(ZH_SCHOOL.search(c) for c in cols)
         kid += [n for n, i in enumerate(keep) if n not in kid and (ZH_KID.search(cols[i]) or near and ZH_COUNT.search(cols[i])) and not ZH_KID_NOT.search(cols[i])]
+    home = [n for n, i in enumerate(keep) if SCHOOL.search(cols[i].strip())]
+    more = [n for n, i in enumerate(keep) if home and n not in kid and SCHOOL_KID.search(cols[i].strip()) and not SCHOOL_NOT.search(cols[i])]
+    if home and org:   # 칸 이름이 해(2009, 2010)뿐인 학교별 표: 100을 훌쩍 넘는 값이 있으면 출석률이 아니라 학생 수다
+        years = [n for n, i in enumerate(keep) if re.fullmatch(r"(?:19|20)\d\d", cols[i].strip())]
+        if any((small(r[keep[n]]) or 0) > 150 for r in first for n in years if keep[n] < len(r)):
+            more += [n for n in years if n not in more]
+    rate, pair = twins([cols[i] for i in keep], more)
     out, lines, hid = io.BytesIO(), 0, 0
     with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9 if len(b) < 5e7 else 6) as g, io.TextIOWrapper(g, encoding="utf-8", newline="") as t:
         w = csv.writer(t)
@@ -620,6 +661,18 @@ def tidy(b, sep=",", org=False, alt=(), french=False):
                 if len(low) == 1 and len(rest) >= 2:   # 합계에서 빼면 알 수 있는 꼴
                     r[min(rest)[1]] = clean.HID
                     hid += 1
+            if more and (org or any(r[n].strip().lower() not in NO_SCHOOL for n in home)):
+                num = {n: small(r[n]) for n in more}
+                low = [n for n in more if num[n] and num[n] < 10]
+                for n in low:
+                    r[n] = clean.LOW
+                also = {m for n in low for m in rate[n]}
+                for m in {m for n in low for m in pair[n] if num[m] and num[m] >= 10}:
+                    also |= {m, *rate[m]}
+                also = [m for m in also if any(x.isdigit() for x in r[m]) and r[m] != clean.LOW]
+                for m in also:
+                    r[m] = clean.HID
+                hid += len(low) + len(also)
             w.writerow(r)
             lines += 1
     if not lines:

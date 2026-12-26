@@ -30,6 +30,17 @@ def plain(b):
     return gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
 
 
+def same(z, raw):
+    """묶은 z 를 풀면 raw 와 같은가. 3GB 넘는 표를 통째로 두 벌 들지 않게 조금씩 견준다."""
+    n = 0
+    with gzip.GzipFile(fileobj=io.BytesIO(z)) as g:
+        while part := g.read(1 << 22):
+            if raw[n:n + len(part)] != part:
+                return False
+            n += len(part)
+    return n == len(raw)
+
+
 def load(path, default):
     try:
         with open(path, encoding="utf-8") as f:
@@ -114,7 +125,7 @@ def foreign(d, name, r, http, put, body):
             os.remove(f)
         r.update({"상태": "목록만", "자리": "", "줄": "", "크기": "", "비고": str(e)})
         return
-    if gzip.decompress(z) == raw:
+    if same(z, raw):
         return
     if far:
         put(*r["자리"].split("/")[-2:], z)
