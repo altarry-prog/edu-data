@@ -97,6 +97,22 @@ class Rules(unittest.TestCase):
                 put(t, f"culture-files/data/{n}/latest.csv.gz", rows)
                 self.assertEqual(K.culture_row(({**base, "폴더": f"data/{n}"}, t, PLACES))["공개 가능 여부"], want)
 
+    def test_culture_seen(self):
+        """직접 보고 적은 '줄 하나' 가 규칙보다 앞서고, 못 읽은 표는 '예' 로 두지 않는다."""
+        base = {"자료": "가_강좌", "원천": "https://a.b", "저장소": "culture-files", "수집일": "", "기준일": "202610", "이용조건": "제한 없음", "상태": "성공", "건수": 5, "공간 단위": "미확인", "연도 범위": "", "코드 붙은 줄": 0, "비공개로 옮김": ""}
+        old = K.row_unit.RULES
+        with tempfile.TemporaryDirectory() as t:
+            put(t, "rules.json", obj={"문화 쪽 본 것": {"data/1": "사람", "data/2": "글"}})
+            K.row_unit.RULES = os.path.join(t, "rules.json")
+            try:
+                put(t, "culture-files/data/1/latest.csv.gz", [{"강좌명": "가"}])
+                put(t, "culture-files/data/2/latest.csv.gz", [{"가나": "다"}])
+                put(t, "culture-files/data/3/meta.json", obj={"남긴 칸": ["제목"]})
+                got = [K.culture_row(({**base, "폴더": f"data/{n}"}, t, PLACES)) for n in (1, 2, 3)]
+            finally:
+                K.row_unit.RULES = old
+        self.assertEqual([(r["줄 하나"], r["공개 가능 여부"]) for r in got], [("사람", "아니오(사람 단위 자료)"), ("글", "예"), (K.NOT_READ, "미확인(표를 안 읽음)")])
+
     def test_year_of(self):
         self.assertEqual([K.year_of(v) for v in ("1999", "1998-03-01", "43160", "45226.7", "", "미정")], ["1999", "1998", "2018", "2023", "", ""])
 

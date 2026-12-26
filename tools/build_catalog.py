@@ -206,6 +206,11 @@ def culture_rows(repos, places):
     return spread(culture_row, [(r, repos, places) for r in rows])
 
 
+def culture_seen(folder, path=None):
+    """문화 쪽 자료를 직접 보고 적은 '줄 하나'(catalog/row_unit.json 의 '문화 쪽 본 것'). 없으면 빈칸."""
+    return (S.load_json(path or row_unit.RULES).get("문화 쪽 본 것") or {}).get(folder, "")
+
+
 def culture_row(job):
     r, repos, places = job
     d = os.path.join(repos, r["저장소"], r["폴더"] if r["폴더"].startswith("data/") else "data/" + r["폴더"])
@@ -214,7 +219,7 @@ def culture_row(job):
     meta = S.load_json(os.path.join(d, "meta.json"))
     names = ("latest.csv.gz", "list.csv", "index.csv", "items.csv") + (("by_sigungu.csv",) if r["폴더"] == "data/population" else ())
     f = next((x for x in (os.path.join(d, n) for n in names) if os.path.exists(x)), "")
-    kind = row_unit.PERSON if "개인정보" in str(meta.get("정리본 안 둔 이유")) else ""
+    kind = row_unit.PERSON if "개인정보" in str(meta.get("정리본 안 둔 이유")) else culture_seen(r["폴더"])
     if f:
         rows = read(f)
         kind = kind or one_row(r["자료"], rows)
@@ -242,8 +247,8 @@ def culture_row(job):
     if not f:
         y = y or UNREAD
     can = can_open(lic, closed=bool(r["비공개로 옮김"]))
-    if can.startswith("예") and kind in (row_unit.PERSON, row_unit.UNKNOWN):   # 정리층이 사람 단위 자료를 읽지 않게. 못 가린 것도 '예' 로 두지 않는다
-        can = "아니오(사람 단위 자료)" if kind == row_unit.PERSON else "미확인(줄 하나가 무엇인지 모름)"
+    if can.startswith("예") and kind in (row_unit.PERSON, row_unit.UNKNOWN, ""):   # 정리층이 사람 단위 자료를 읽지 않게. 못 가린 것과 못 읽은 것도 '예' 로 두지 않는다
+        can = "아니오(사람 단위 자료)" if kind == row_unit.PERSON else "미확인(줄 하나가 무엇인지 모름)" if kind else "미확인(표를 안 읽음)"
     return {"이름": r["자료"], "기관": r["자료"].partition("_")[0] if "_" in r["자료"] else "", "갈래": BASE.get(r["폴더"]) or S.axis(r["자료"]), "원천": S.link(r["원천"]) or r["원천"],
                 "저장소": r["저장소"], "폴더": r["폴더"], "상태": r["상태"], "수집일": r["수집일"], "기준일": r["기준일"], "건수": n, "줄 하나": kind or NOT_READ,
                 "공간 단위": old if old and u in ("", NO_PLACE) or r["폴더"] in BASE else u, "연도 범위": y, "코드가 붙은 줄": c, "시군구를 아는 줄": known_rows(d), "이용조건": lic,
