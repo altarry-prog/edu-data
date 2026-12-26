@@ -34,7 +34,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:ta
 th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
 thead th{font-size:13px;color:var(--mute);font-weight:500}tbody th{font-weight:500}
 .n{text-align:right;padding-right:0;padding-left:10px;white-space:nowrap}
-.scroll{overflow:auto;max-height:420px}.scroll thead th{position:sticky;top:0;background:var(--sheet)}
+.scroll{overflow:auto;max-height:420px}.scroll tbody th{min-width:7.5em}.scroll thead th{position:sticky;top:0;background:var(--sheet)}
 details{margin-top:12px}summary{cursor:pointer;color:var(--link);font-size:14px;padding:4px 0}
 
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mute);margin:0 0 6px}
