@@ -546,6 +546,35 @@ class World(unittest.TestCase):
             self.assertIn(w, t)
         self.assertEqual(t.count("[이름 지움]"), 6)
 
+    def test_chinese_student_counts_masked(self):
+        """대만과 홍콩 표: 학생 수 1~9 는 가리고 교원 수, 학급 수, 정원, 비율은 둔다."""
+        def go(t, name="taiwan"):
+            z, _, _, hid = world.tidy(t.encode(), ",", True, world.CHINESE[name])
+            return gzip.decompress(z).decode().split()[1:], hid
+        self.assertEqual(go("學校名稱,1年級男學生數,1年級女學生數,教師數,1年級班級數,核定人數,註冊率(%)\n甲,3,0,5,1,8,7\n"), (["甲,<10,0,5,1,8,7"], 1))
+        self.assertEqual(go("學校名稱,休學人數,因病退學人數,上學年男畢業生數[人]\n甲,40,2,30\n"), (["甲,40,<10,가림"], 2))   # 합계에서 빼면 알 수 있는 꼴
+        self.assertEqual(go("学校名称,学生人数低班_上午班,注册课室数目\n甲,4,5\n", "hongkong"), (["甲,<10,5"], 1))
+        self.assertEqual(go("年度,人數\n1,3\n"), (["1,3"], 0))   # 누구 수인지 알 수 없고 학교 칸도 없음
+        self.assertEqual(go("學校名稱,人數\n甲,3\n"), (["甲,<10"], 1))
+        for c in ("一年級男生", "女生計", "港澳生小計", "舊生人數", "修讀輔系人次小計", "當學年度總量內新生招生核定名額之實際註冊人數(C)", "互助教保服務中心幼生數_部落互助式"):
+            self.assertTrue(world.ZH_KID.search(c) and not world.ZH_KID_NOT.search(c), c)
+        for c in ("教師數", "男職員數", "學生來源所在地代碼", "學生宿舍床位數(床)", "有無交換學生", "生師比", "助教人數男", "新生註冊率"):
+            self.assertFalse(world.ZH_KID.search(c) and not world.ZH_KID_NOT.search(c), c)
+
+    def test_phone_in_chinese_remarks(self):
+        """비고 글 속 전화는 지우고 주소와 연도는 둔다."""
+        b = "學校,備註\n甲,臺北辦事處：11492臺北市某路1號電話：02-0000-0000 傳真：(02)0000-0000\n乙,電話 104 年設置\n".encode()
+        t = gzip.decompress(world.tidy(b, ",", True, world.CHINESE["taiwan"])[0]).decode()
+        self.assertNotIn("0000", t)
+        self.assertIn("11492臺北市某路1號電話：[전화 지움]", t)
+        self.assertIn("電話 104 年設置", t)
+
+    def test_school_coordinates_and_telnum(self):
+        for c in ("telnum", "EASTING", "NORTHING", "坐標東", "坐標北", "名字", "Name of officer / member and position"):
+            self.assertTrue(world.DROP.search(c), c)
+        for c in ("northing_area", "行政區名字母", "目標", "座位數"):
+            self.assertFalse(world.DROP.search(c), c)
+
     def test_french_international_numbers(self):
         for v in ("Fax: +33-1/00-00-0000, E", "Tel: +33 00 00 00 00", "phone:+33 (0)300 000 000", "Télécopieur : (+33) 2 00 00 00 00"):
             self.assertIn("[전화 지움]", world.fr_phone(v), v)
