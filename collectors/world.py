@@ -46,7 +46,8 @@ DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|(?<![a-z])fax(?![a-z])|e-?mail|co
                   r"charg[ée]_de|voornaam|achternaam|校長|校长|負責人|聯絡|電話|傳真|經度|緯度|supervisor|chairman|"
                   r"(?<![a-z])phone|faxnumm|^mail(?:_|$)|_mail$|传真|电话|联络|联系(?:人|电话)|负责人|经度|纬度|姓名|主持人|供應商名稱|^latlng$|^long$|"
                   r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$|officer\s*/\s*member|作者$|得獎者|獲獎者|受獎人|指導(?:教師|老師)$|開課老師|教師名稱|董事長|總機|手機|^equip_prop_nom$|"
-                  r"(?<![a-z])vp_name|專線|市話|local ?call|信箱|得獎同學|獲獎人員|團隊名單|課程教師|指導教授|填表人|出席委員|^主席$|同等職位人員職稱", re.I)
+                  r"(?<![a-z])vp_name|專線|市話|local ?call|信箱|得獎同學|獲獎人員|團隊名單|課程教師|指導教授|填表人|出席委員|^主席$|同等職位人員職稱|"
+                  r"^telnum$|^easting$|^northing$|^座標|^坐標|^坐标|[xy]座標$|^名字$|name of officer", re.I)
 FAMILY = re.compile(r"^(?:father|mother|p[èe]re|m[èe]re|vader|moeder|父親|母親)(?:['_ ]?s?[_ ]?name)?$", re.I)   # 부모 이름 칸이 있으면 사람마다 한 줄인 자료
 # 칸 이름이 그냥 name 이어도 값이 사람 이름 꼴이면 뺀다: 'Mr. PANG Chor-fu', 'Abbott, Arthur', 'HO Yin-ping', 'Nelly DUPONT'
 PERSON = re.compile(r"^(?:(?:The )?(?:Hon|Dr|Mr|Mrs|Ms|Miss|Prof|Professor|Rev|Sir|Mme|Mlle)\b\.? ?\S+.{0,40}|[A-Z][A-Za-z'-]+, (?:[A-Z][a-z]+|[A-Z]\.?)(?: [A-Z][a-z.]*)*(?:\|.*)?|"
@@ -54,6 +55,12 @@ PERSON = re.compile(r"^(?:(?:The )?(?:Hon|Dr|Mr|Mrs|Ms|Miss|Prof|Professor|Rev|S
 KID = re.compile(r"pupil|student|enrol|headcount|[ée]l[èe]ves?|effectif|[ée]tudiant|apprenti|candidat|leerling|studenten|inschrij|gediplom|aantal|"
                  r"admis|pr[ée]sents|inscrits", re.I)
 KID_NOT = re.compile(r"taux|pour_?cent|percent|rate|ratio|pct|code|year|ann[ée]e|teacher|enseignant|libell|name|naam|nom_|type|indice|ips|moyen|average|class(?:e|es)$|valeur_ajout", re.I)
+# 대만과 홍콩의 학생 수 칸. 학생이라는 말이 든 칸은 늘 보고, '人數' 처럼 누구인지 안 적힌 칸은 표에 학교나 학생 칸이 있을 때만 본다
+ZH_KID = re.compile(r"[學学]生|[男女]生計|港澳生|先修生|[學学][員员]|僑生|(?:學位|延修|交換|建教|外加|新|舊|畢業|毕业|應屆)生|生人?[數数]|年級.*[男女]生?$|[男女]生(?:人?[數数])?$|畢業|修[課讀].*人|[休退]學.*人")
+ZH_COUNT = re.compile(r"人[數数次]")
+ZH_KID_NOT = re.compile(r"教師|助教(?!保)|(?:核定|招生)(?!.*實際註冊)|招收|教师|職員|教職|老師|教授|講師|志工|外賓|報考|錄取|率|%|％|比|平均|名額(?!之實際)|班級|班[數数]|代[碼码號]|編號|名[稱称]|[說説]明|[備备][註注]|類[別型]|类[别型]|性別|性别|有無|床|金額|經費|費用|元|面積|校數|校数|連線|年度$|日期|網址")
+ZH_SCHOOL = re.compile(r"學校(?:名稱|代碼|編號|別)|学校(?:名称|编号)|^學校$|校名|校別|系所|科系|科別|學生|学生|畢業生|僑生")
+ZH_TEL = re.compile(r"((?:電話|傳真|电话|传真|手機)\s*[:：]?\s*)[(（+]?\d[\d()（） -]{6,}\d(?:\s*(?:#|轉|分機)\s*\d+)?")   # 비고 글 속의 전화
 
 
 # 성씨 한 자와 이름 한두 자. 高雄市, 高中職 같은 지명과 학교급은 끝 글자로 가른다
@@ -580,6 +587,9 @@ def tidy(b, sep=",", org=False, alt=(), french=False):
     pay = [n for n, i in enumerate(keep) if alt and ZH_PAYEE.search(cols[i])]
     tax = [n for n, i in enumerate(keep) if alt and TAX_ID.search(cols[i])]
     kid = [n for n, i in enumerate(keep) if org and KID.search(cols[i]) and not KID_NOT.search(cols[i])]
+    if org and alt:
+        near = any(ZH_SCHOOL.search(c) for c in cols)
+        kid += [n for n, i in enumerate(keep) if n not in kid and (ZH_KID.search(cols[i]) or near and ZH_COUNT.search(cols[i])) and not ZH_KID_NOT.search(cols[i])]
     out, lines, hid = io.BytesIO(), 0, 0
     with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9 if len(b) < 5e7 else 6) as g, io.TextIOWrapper(g, encoding="utf-8", newline="") as t:
         w = csv.writer(t)
@@ -590,6 +600,8 @@ def tidy(b, sep=",", org=False, alt=(), french=False):
             r = [clean.scrub_mail(r[i]) if i < len(r) else "" for i in keep]
             if french:
                 r = [fr_phone(v, cols[i]) for v, i in zip(r, keep)]
+            if alt:
+                r = [ZH_TEL.sub(r"\1[전화 지움]", v) for v in r]
             for n in who:
                 if ZH_NAME.fullmatch(re.sub(r"\s+", "", r[n])):
                     r[n] = clean.personal.GONE
