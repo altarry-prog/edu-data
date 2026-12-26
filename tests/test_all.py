@@ -561,6 +561,27 @@ class World(unittest.TestCase):
         for c in ("教師數", "男職員數", "學生來源所在地代碼", "學生宿舍床位數(床)", "有無交換學生", "生師比", "助教人數男", "新生註冊率"):
             self.assertFalse(world.ZH_KID.search(c) and not world.ZH_KID_NOT.search(c), c)
 
+    def test_small_counts_in_school_tables(self):
+        """원천이 '기관 단위' 가 아니어도 학교가 적힌 줄의 학생 수 1~9 는 가린다. 비율과 빼면 드러나는 짝도 함께."""
+        def go(t, org=False):
+            z, _, _, hid = world.tidy(t.encode(), ",", org)
+            return gzip.decompress(z).decode().splitlines()[1:], hid
+        self.assertEqual(go("school_name,cohort_count,pupil_count,pupil_percent\nA,20,8,40\n,20,8,40\nz,20,8,40\nA,20,z,c\n"),
+                         (["A,20,<10,가림", ",20,8,40", "z,20,8,40", "A,20,z,c"], 2))   # 나라 합계 줄과 원천이 이미 가린 칸은 둔다
+        self.assertEqual(go("school_urn,pupil_count,attainment8_sum,attainment8_average,eng_94_total,eng_94_percent\n1,8,320,40,0,0\n"), (["1,<10,가림,40,0,0"], 2))
+        self.assertEqual(go("school_name,eligible_boys_on_roll,eligible_girls_on_roll,percent_boys_on_roll,percent_girls_on_roll\nA,3,40,7,93\n"), (["A,<10,가림,가림,가림"], 4))
+        self.assertEqual(go("school_name,school_count,progress_percent,pupil_teacher_ratio\nA,3,4,5\n"), (["A,3,4,5"], 0))
+        self.assertEqual(go("region,pupil_count\nA,3\n"), (["A,3"], 0))
+        self.assertEqual(go("INSTELLINGSNAAM,NIVEAU,MAN2021,VROUW2021,JAAR_2022,TOTAAL MBO\nA,3,8,-1,12,5\n", True), (["A,3,<10,-1,12,<10"], 2))
+        self.assertEqual(go("PROVINCIE,JAAR_2022\nA,3\n", True), (["A,3"], 0))
+        self.assertEqual(go("School_Name,2009,2010\nA,425,8.4\n", True), (["A,425,<10"], 1))   # 전일제로 환산한 학생 수
+        self.assertEqual(go("School_Name,2009,2010\nA,92.5,8.4\n", True), (["A,92.5,8.4"], 0))   # 출석률
+
+    def test_reclean_same(self):
+        self.assertTrue(reclean.same(gzip.compress(b"a,b\n"), b"a,b\n"))
+        self.assertFalse(reclean.same(gzip.compress(b"a,b\n"), b"a,b\n1"))
+        self.assertFalse(reclean.same(gzip.compress(b"a,b\n1"), b"a,b\n"))
+
     def test_phone_in_chinese_remarks(self):
         """비고 글 속 전화는 지우고 주소와 연도는 둔다."""
         b = "學校,備註\n甲,臺北辦事處：11492臺北市某路1號電話：02-0000-0000 傳真：(02)0000-0000\n乙,電話 104 年設置\n".encode()
