@@ -723,6 +723,54 @@ class World(unittest.TestCase):
         self.assertEqual(got[0]["load"]().decode().split(), ["freq,geo,2023,2024", "A,DE,1,:"])
 
 
+class TextLeaks(unittest.TestCase):
+    """글 속에 남던 것(2026-12-28 수집 점검): 계좌번호와 예금주, 띄어 쓴 전화, 값 속 좌표, 지운 전화 옆의 이름. 번호는 모두 지어낸 것."""
+    def test_account(self):
+        for v, w in (("재료 입금계좌: 농협 111111-22-333333(홍길동)/문자", "재료 입금계좌: 농협 [계좌 지움]([이름 지움])/문자"),
+                     ("(입금계좌 : 우리은행 홍길동 111-222222-33333)", "(입금계좌 : 우리은행 [이름 지움] [계좌 지움])"),
+                     ("2만원(농협 111-22-333333 예금주:홍길동)", "2만원(농협 [계좌 지움] 예금주:[이름 지움])"),
+                     ("(계좌 111-2222-3333-44 농협)", "(계좌 [계좌 지움] 농협)"), ("국민은행 11112222333344", "국민은행 [계좌 지움]"),
+                     ("제주은행 11 -22 -333333", "제주은행 [계좌 지움]")):
+            self.assertEqual(clean.scrub(v), w)
+        for v in ("우리 학교 2026-03-02 ~ 2026-12-31", "하나 9788993439000", "ISBN 978-89-92953-10-1", "계좌이체 123-45-67890", "기업 인쇄물 제작 1001020304_17v2.1", "은행나무 20260302-20261231", "계좌 1860-10-0912"):
+            self.assertEqual(clean.scrub(v), v)
+
+    def test_wide_phone_and_mail(self):
+        for v in ("042 -111 -2222", "031/111-2222", "031·111·2222", "031-111-.2222"):
+            self.assertEqual(clean.scrub("문의 " + v), "문의 [전화 지움]")
+        for v in ("02/2026", "2026/02/1111-2222", "core @2.1GHz", "We@ver4.0", "US@69.6bn"):
+            self.assertEqual(clean.scrub(v), v)
+        self.assertEqual(clean.scrub("abc＠example.co.kr 엮음"), "[메일 지움] 엮음")
+        self.assertEqual(clean.scrub("abc @ example.ac.kr"), "[메일 지움]")
+
+    def test_coordinates_in_values(self):
+        for v in ("POINT (126.9019 35.1895)", "MULTIPOINT ((126.9219 35.1654))", "MDSYS.SDO_GEOMETRY(2001, NULL, MDSYS.SDO_POINT_TYPE(127.06, 35.83, NULL), NULL, NULL)"):
+            self.assertEqual(clean.scrub(v), "[좌표 지움]")
+        self.assertEqual(clean.scrub("https://m.kr/?dlevel=12&lat=37.27&lng=127.13&query=a"), "https://m.kr/?dlevel=12&lat=&lng=&query=a")
+        for v in ("AutoCAD 기초 명령어 (POLYGON, ELLIPSE)", "https://m.kr/?flat=3.5"):
+            self.assertEqual(clean.scrub(v), v)
+
+    def test_name_beside_phone(self):
+        for v, w in (("신도초 홍길동([전화 지움])", "신도초 [이름 지움]([전화 지움])"), ("협의회 홍길동 사회복지사 ☎ [전화 지움]", "협의회 [이름 지움] 사회복지사 ☎ [전화 지움]"), ("문의가협의회홍길동 사회복지사 ☎ [전화 지움]", "문의가협의회[이름 지움] 사회복지사 ☎ [전화 지움]")):
+            self.assertEqual(clean.scrub_near(v), w)
+        for v in ("검암도서관([전화 지움])", "문의는 [전화 지움]", "금요일 [전화 지움]", "담당 주무관 [전화 지움]", "대표전화 [전화 지움]"):
+            self.assertEqual(clean.scrub_near(v), v)
+        self.assertIn("홍길동", clean.clean([{"서명": "홍길동([전화 지움])"}], "0", "가 도서관 소장도서")[0][0]["서명"])
+
+    def test_phone_column_with_odd_name(self):
+        rows = [{"학교명": f"가{i}대", "학교대표 번호": "02-111-2222" if i else "0211112222"} for i in range(9)]
+        self.assertEqual(clean.clean(rows, "0", "대학교 정보")[0][0], {"학교명": "가0대"})
+
+    def test_history_is_not_an_institute(self):
+        for n in ("한국사학진흥재단_융자", "한국사회보장정보원_운영과정"):
+            self.assertFalse(unit.HISTORY.search(n) or clean.HISTORY.search(n))
+        self.assertTrue(unit.HISTORY.search("한국사데이터베이스") and clean.HISTORY.search("한국사데이터베이스"))
+
+    def test_user_number_is_a_person(self):
+        for c in ("사용자일련번호", "회원고유번호"):
+            self.assertEqual(unit.look([c, "회사명", "부서"], [{c: "7", "회사명": "가", "부서": "나"}] * 3, "행사 관리")[0], unit.UNKNOWN)
+
+
 class Reclean(unittest.TestCase):
     """이미 올린 표 다시 거르기: 본문은 새로 쓰고, Release 는 덮어쓰고, 한 건이 실패해도 끝까지 간다."""
     def test_all(self):

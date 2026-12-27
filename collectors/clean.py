@@ -23,6 +23,16 @@ LONG = 300   # 글자 수 평균이 이보다 길면 게시글 본문으로 보�
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 MAIL_WIDE = re.compile(r"[\w.%+-]+@[\w\u0300-\u036f-]+(?:\.[\w\u0300-\u036f-]+)*\.[^\W\d_]+")   # 영문이 아닌 글자나 밑줄이 든 주소: 'a@sorbonne-université.fr'
 PHONE = re.compile(r"(?<![0-9])(?:0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}|0(?:2|[3-6][1-5]|1[016789]|70|50[0-9]?)[-.)\s]{0,2}[0-9]{3,4}[-.\s][0-9]{4}(?![0-9])|1[568][0-9]{2}-[0-9]{4}(?![0-9])|010[2-9][0-9]{7}(?![0-9]))")
+PHONE_WIDE = re.compile(r"(?<![0-9./-])0(?:2|[3-6][1-5]|1[016789]|70|50[0-9]?)(?: ?[-/·] ?[0-9]{3,4} ?[-·] ?\.?[0-9]{4}|-[0-9]{3,4}-\.[0-9]{4})(?![0-9])")   # '042 -716 -1234', '031/481-1234', '031·8030·1234'
+WIDE_MAIL = re.compile(r"[A-Za-z0-9._%+-]+ ?[@＠] ?[A-Za-z0-9.-]+\.[A-Za-z]{2,}")   # 골뱅이 앞뒤를 띄우거나 전각으로 쓴 주소
+# 강좌 안내 글에 강사 개인 계좌와 예금주 이름이 적혀 있다(2026-12-28 수집 점검). 은행이나 계좌라는 말 뒤의 번호만 지운다
+_BANK = r"(?:은행|농협|축협|신협|수협|국민|신한|우리|하나|기업|카카오(?:뱅크)?|새마을(?:금고)?|우체국|토스|케이뱅크|예금주|계좌(?:번호)?)"
+_ACCT = r"(?:\d{2,6}(?: ?[-–―‐] ?\d{1,8}){2,4}|\d{10,16})(?![\d_-])"
+ACCOUNT = re.compile(rf"(?P<a>{_BANK}(?:\([^()\d]{{1,20}}\))?[^\n\d]{{0,12}}?)(?P<n>(?<![\d-]){_ACCT})(?P<b>(?:\s*[(]?\s*(?:예금주\s*[:：]?\s*)?[가-힣]{{3}}(?![가-힣]))?)")
+HOLDER = re.compile(r"(?<![가-힣])[가-힣]{3}(?![가-힣])")
+BANK_WORD = re.compile(r"예금주|입금|계좌|은행|농협|국민|번호|우리|신한|하나|기업")
+GEOM = re.compile(r"MDSYS\.SDO_GEOMETRY\(.*\)|(?:MULTI)?(?:POINT|LINESTRING|POLYGON)\s*Z?\s*\([-\d\s.,()]+\)", re.S)   # 칸 이름이 '위치', 'geometry' 여도 값이 좌표다
+URL_COORD = re.compile(r"(?<=[?&])(lat|lng|lon|latitude|longitude|mapx|mapy)=-?\d{1,3}\.\d+", re.I)
 COORD_PAIR = re.compile(r"\s*(?:12[4-9]|13[0-2]|3[3-9])\.\d{4,}\s*,\s*(?:12[4-9]|13[0-2]|3[3-9])\.\d{4,}\s*")
 
 LOW, HID = "<10", "가림"
@@ -41,7 +51,27 @@ TOTAL = re.compile(r"^\s*(?:합\s*계|총\s*계|소\s*계|계|전\s*체)\s*$")
 def scrub(v):
     if not isinstance(v, str) or not v:
         return v
-    return "" if COORD_PAIR.fullmatch(v) else PHONE.sub("[전화 지움]", EMAIL.sub("[메일 지움]", v))
+    if COORD_PAIR.fullmatch(v):
+        return ""
+    if "(" in v:
+        v = GEOM.sub("[좌표 지움]", v)
+    if "=" in v:
+        v = URL_COORD.sub(r"\1=", v)
+    if "@" in v or "＠" in v:
+        v = WIDE_MAIL.sub("[메일 지움]", EMAIL.sub("[메일 지움]", v))
+    return scrub_account(PHONE_WIDE.sub("[전화 지움]", PHONE.sub("[전화 지움]", v)))
+
+
+def scrub_account(v):
+    """은행 이름이나 '계좌' 뒤의 계좌번호와, 그 앞뒤에 붙은 예금주 이름을 지운다. 날짜와 사업자번호는 계좌가 아니다."""
+    def sub(m):
+        d = re.sub(r"\D", "", m["n"])
+        far = m["n"].isdigit() and not re.search(r"(?:은행|농협|계좌|계좌번호)[ :：(]{0,3}$", m["a"])   # 붙여 쓴 번호는 은행 바로 뒤일 때만
+        if not 10 <= len(d) <= 16 or far or re.match(r"(?:1[5-9]|20)\d\d(?:0\d|1[0-2])[0-3]\d|97[89]", d) or re.fullmatch(r"\d{3}-\d{2}-\d{5}", m["n"]):
+            return m[0]
+        who = lambda t: HOLDER.sub(lambda w: personal.GONE if personal.is_name(w[0]) and not BANK_WORD.search(w[0]) else w[0], t)  # noqa: E731
+        return who(m["a"]) + "[계좌 지움]" + who(m["b"])
+    return ACCOUNT.sub(sub, v) if re.search(_BANK, v) else v
 
 
 _ROLE = r"(?:교장|교감)\s*선생님|주무관님|교장|교감|원장|원감|이사장|설립자|교육장|교육감|관장|센터장|소장|회장|강사|교사|교수|장학사|장학관|주무관|팀장|과장|담당자?|선생님?|훈장"
@@ -54,6 +84,20 @@ _LEAVE = r"취임|부임|이임|퇴임|정년|승진|전보|발령|퇴직"
 SCHOOL_COL = re.compile(r"학교\s*명|폐교\s*명|기관\s*명|주소|소재지|SCHUL|ROAD_?NM|ADDR", re.I)
 BRANCH_AFTER = re.compile(r"\s*(?:\d+\s*학급|학급|본교|병설|개교|인가|설립|설치|신설|폐교|폐지|통합|통폐합|편입|편성|승격|격하|분리|학생|학교급식|운동장|화장실|포함|방과후|입학|\S{2,4}(?:국민|초등)학교로)")
 BUILDING = re.compile(r"\s*\(?(?:신축|증축|증개축|개축|철거|설치|리모델링|대수선|개보수|\d\s*동)")
+
+
+# 지운 전화 바로 앞의 담당자 이름: '박○○ 사회복지사 ☎ [전화 지움]', '신○○([전화 지움])'. 책과 역사 자료는 생몰년이 전화로 지워진 것이 있어 뺀다
+NEAR = re.compile(r"(?:(?<![가-힣])|(?<=협의회)|(?<=센터))(?P<n>[가-힣]{3})(?P<r>(?: ?(?:사회복지사|주임|선임|책임|대리|사원|연구원|연구관|연구사|장학사|매니저|간사|사서|주사|주무관|실장|부장|팀장|과장|팀원|조교|코디네이터|님))? ?[☎☏(,:：/]? ?\[전화 지움\])")
+NEAR_NOT = re.compile(r"(?:관|원|터|과|처|호|화|의|은|는|일|지|대|표|교|주|장|학|용|시|팀|실|인|상|기|로|안|요)$")
+NEAR_SKIP = re.compile(r"도서|소장|장서|논문|서지|연표|메타데이터|한국사(?!학|회)|역사")
+
+
+def scrub_near(v):
+    if not isinstance(v, str) or "[전화 지움]" not in v:
+        return v
+    # 직책이 뒤에 붙었으면 끝 글자를 가리지 않는다
+    hit = lambda m: personal.is_name(m["n"]) and not NOT_NAME.search(m["n"]) and (re.match(r" ?[가-힣]", m["r"]) or not NEAR_NOT.search(m["n"]))  # noqa: E731
+    return NEAR.sub(lambda m: personal.GONE + m["r"] if hit(m) else m[0], v)
 
 
 def not_person(v, m, col=""):
@@ -183,7 +227,7 @@ def mask_small(rows, name=""):
 
 
 RAW = re.compile(r"raw\s*data|원\s*자료|원시\s*(?:자료|데이터)|마이크로\s*데이터|표본\s*조사", re.I)
-HISTORY = re.compile(r"한국사|국사편찬|독립운동|역사")
+HISTORY = re.compile(r"한국사(?!학|회)|국사편찬|독립운동|역사")
 _COUNT = re.compile(r"(?:학생|인원|응답자|검사|교원|직원|대상자|명)\s*수|인원|합계|비율|평균")
 
 
@@ -221,7 +265,9 @@ def hidden_people(rows):
         v = {str(r.get(c) or "").strip() for r in rows} - {""}
         role = ROLE_COL.search(str(c)) and sum(personal.name_like(x) for x in v) > len(v) * 0.2
         tel = 0 if re.search(r"ISSN|표준", str(c), re.I) else sum(bool(SHORT_PHONE.fullmatch(x)) for x in v)
-        if role or (tel >= 3 and tel > len(v) / 2) or SHORT_PHONE.fullmatch(re.sub(r"_\d+$", "", str(c))):
+        full = [str(r.get(c) or "").strip() for r in rows]
+        gone = sum(x == "[전화 지움]" for x in full) > max(2, sum(map(bool, full)) / 2)   # 전화 칸인데 이름이 달라 남은 것
+        if role or gone or (tel >= 3 and tel > len(v) / 2) or SHORT_PHONE.fullmatch(re.sub(r"_\d+$", "", str(c))):
             out.append(c)
     return out
 
@@ -233,6 +279,9 @@ def clean(rows, pk, name=""):
         return [], cols, 0, "사람마다 한 줄인 자료로 보임"
     keep = [c for c in cols if not DROP.search(str(c)) and not wordy(rows, c)]
     out = [{k: scrub_names(scrub(r.get(k, "")), k) for k in keep} for r in rows]
+    if not NEAR_SKIP.search(name):
+        out = [{k: scrub_near(v) for k, v in r.items()} for r in out]
+    out = [{k: MAIL_WIDE.sub("[메일 지움]", v) if isinstance(v, str) and "@" in v and "홈페이지" in str(k) else v for k, v in r.items()} for r in out]
     if josa_table(name):
         out = [{k: scrub_josa(v, k) for k, v in r.items()} for r in out]
     out, gone, why = personal.apply("portal_files", pk, out)
