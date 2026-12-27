@@ -106,7 +106,7 @@ _ZH_SUR = ("陳林黃張李王吳劉蔡楊許鄭謝郭洪曾邱廖賴周徐蘇�
 _ZH_ORG = "市縣區鄉鎮校部會院所系科班職小學社館處局府園署司室團黨店行廠隊場"
 ZH_SOLO = re.compile(rf"(?:[\u4e00-\u9fff]{{2,3}}|(?:歐陽|張簡|范姜|司馬|諸葛|上官)[\u4e00-\u9fff]{{1,2}})(?<![{_ZH_ORG}])")
 ZH_TAIL = re.compile(rf"(?<=[會社校院所部心學館團司])[{_ZH_SUR}][\u4e00-\u9fff]{{2}}(?<![{_ZH_ORG}])$")
-ZH_TEXT = re.compile(rf"[{_ZH_SUR}][\u4e00-\u9fff]{{2}}(?=老師|教授|等\d+名)|(?<=教師)[{_ZH_SUR}][\u4e00-\u9fff]{{2}}(?=[)）至經支、\d]|$)")   # 같은 표의 적요 칸: '商借王小明老師至本署'
+ZH_TEXT = re.compile(rf"[{_ZH_SUR}][\u4e00-\u9fff]{{2}}(?=老師|教授|等\d+名|[上中少]校(?!區|園|舍|務|長|內|外))|(?<=教師)[{_ZH_SUR}][\u4e00-\u9fff]{{2}}(?=[)）至經支、\d]|$)")   # 같은 표의 적요 칸: '商借王小明老師至本署'
 ZH_TEXT_NOT = re.compile(r"[國高][中小職]|輔導|學校|補救|兼任|代[理課]|鐘點")
 AT_LEAST = 8
 # 프랑스 전화: '01 23 45 67 89', '01.23.45.67.89', '0123456789', '+33 1 23 45 67 89'. 띄운 꼴이 넷 다 같아야 전화다(날짜 '08/07/23-22/07/23' 는 섞여 있다)
@@ -116,15 +116,53 @@ FR_PHONE = re.compile(rf"(?<!\d)(?:(?:\+|(?<![\w.,])00){_GAP}?33{_ANY}(?:\(0\))?
                       rf"0[1-9](?:(?:{_GAP}{{1,3}}\d\d){{4}}|(?P<s>{_GAP}{{0,3}}[./_-]?{_GAP}{{0,3}})\d\d(?:(?P=s)\d\d){{3}})|0[67](?:[ .]\d\d){{4}}|"
                       rf"0[1-9](?:\d\d(?:{_GAP}\d\d){{3}}|{_GAP}\d{{4}}{_GAP}\d{{4}}))(?!\d)")
 FR_TEL = re.compile(rf"((?:T[ée]l(?:[ée](?:phone|copie(?:ur)?))?|Fax|Phone)[\s:.]*)\(?\+?33\)?{_ANY}(?:\(0\))?{_ANY}[1-9](?:{_ANY}\d){{8}}(?!\d)", re.I)
-FR_INTL = re.compile(r"(?<![\w+])\+\s?33(?!\.\d{3})(?:[\s()./_\u2010\u2013-]*\d){8,10}(?!\d)")   # '+33-1/44-32-34-34' 처럼 끊는 자리가 제각각인 국제 번호
+FR_INTL = re.compile(r"(?<![\w+])\+\s?(?:33|262|59[046])(?!\.\d{3})(?:[\s()./_\u2010\u2013-]*\d){8,10}(?!\d)")   # '+33-1/44-32-34-34' 처럼 끊는 자리가 제각각인 국제 번호
 FR_LOOSE = re.compile(r"(?<!\d)0[1-9](?:[\s./_,-]{0,3}\d){8}(?!\d)")   # 신청 방법 칸: 전화, 메일, 주소만 적는 칸이라 띄운 꼴을 따지지 않는다
 FR_CONTACT = re.compile(r"^(?:outils|lien)_d_inscription$")
-_FR_MAYBE = re.compile(r"0[1-9]|33")
+_FR_MAYBE = re.compile(r"0[1-9]|33|262|59[046]")
 FR_DROP = re.compile(r"^(?:coordinateur_du_projet|contributeur_nom|animateurs|referent_?scientifique|lom_lifecycle_contribute_entity_f?n|personne_en_charge|portable|"
                      r"titre_du_responsable|leaders|(?:inst|equip)_obs|query_text)$", re.I)   # 사람 이름이나 이용자가 친 글이 그대로 든 칸
 PAIR = re.compile(r"\s*-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}\s*")   # 칸 이름이 geo, geocode 여도 값이 위도와 경도면 좌표다
 TAX_ID = re.compile(r"統編|統一編號")   # 대만 급식 재료 공급자의 사업자번호 칸에 전화를 적어 둔 줄이 있다(휴대전화 포함)
-ZH_PHONE = re.compile(r"\s*(?:0\d{1,3}[-() ]\d{3,4}-?\d{3,4}(?:#\d+)?|09\d{2}-?\d{3}-?\d{3})\s*")
+ZH_PHONE = re.compile(r"(?<![\d第])(?:09\d{8}|\(?0\d{1,3}\)?[-)\s]{1,2}\d{2,4}[-\s]?\d{3,5}|0\d{4,5}[-\s]\d{4}|0\s\d{8}|09\d{2}-?\d{3}-?\d{3})(?!\d)(?:#\d+)?")
+# 농민이 납품하면 사업자번호 칸에 신분증 번호(영문 한 자와 숫자 아홉)를 적는다. 한 자리 모자라거나 남는 것, 영문이 빠진 것, 원천이 반쯤 가린 것도 함께 지운다.
+# 앞에 '第' 가 붙은 것은 등기와 인증 번호라 둔다
+TAX_PERSON = re.compile(r"(?<![A-Za-z\d])[A-Za-zＡ-Ｚａ-ｚ]-?\d{8,10}(?!\d)|(?<![A-Za-z\d])[A-Za-z]\d{3,}\*+\d*|(?<![\d第.-])\d{9,10}(?![\d-])")
+ZH_ID = re.compile(r"(?<![A-Za-z0-9])[A-Za-z][1289]\d{8}(?!\d)")   # 다른 칸의 대만 신분증 번호: 검산이 맞는 것만
+_ID_HEAD = {c: i for i, c in enumerate("ABCDEFGHJKLMNPQRSTUVXYWZIO", 10)}
+NO_ID = "[번호 지움]"
+ZH_CALL = re.compile(r"((?:電話|專線|洽詢|諮詢|洽|聯絡|連絡|手機|來電|\[전화 지움\])[^\d]{0,12})\(?0[2-9]\d{0,2}\)?[-\s]?\d{3,4}-?\d{3,4}(?!\d)(?:\s*(?:#|\*|轉|分機)\s*\d+)?")   # 소개 글 속의 둘째 전화
+# 네덜란드 과정 소개 글: '이름 - 도시 - 06-12345678' 꼴 강사 명단과 문의 전화
+NL_PHONE = re.compile(r"(?<![\w/=.+-])(?:(?:\+|00)3[12][\s.()-]{0,3}\d(?:[\s.()-]{0,2}\d){7,9}|06[\s-]{0,3}\d(?:[\s-]?\d){7}|\(0\d{1,3}\)\s?\d(?:[\s-]?\d){5,7}|0\d{1,3}\s?-\s?\d{6,7}|0\d{1,3}\s\d{6,7})(?![\w-])")
+_NL_NAME = r"[A-Z][\w'’-]+(?:\s(?:van|de|der|den|ten|ter|het|'t))*(?:\s[A-Z][\w'’-]+)+"
+NL_LIST = re.compile(rf"{_NL_NAME}(?= - [^-\n]{{2,40}} - \[전화 지움\])")
+NL_ASK = re.compile(rf"((?:cursusleider|docent|trainer|met)\s){_NL_NAME}(?=\s(?:bellen|via|op)\b[^.]{{0,20}}\[전화 지움\])|((?:cursusleider|docent|trainer|met)\s){_NL_NAME}(?=\s(?:bellen of appen )?via\s\[전화 지움\])")
+
+
+def zh_id(m):
+    """검산이 맞는 대만 신분증 번호만 지운다."""
+    v = m[0].upper()
+    d = [*divmod(_ID_HEAD[v[0]], 10), *map(int, v[1:])]
+    return NO_ID if sum(a * b for a, b in zip(d, (1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1))) % 10 == 0 else m[0]
+
+
+def zh_call(v):
+    """소개 글에 이어 적은 전화들. 하나를 지우면 그 자리가 다음 전화의 앞말이 되므로 더 지울 것이 없을 때까지 본다."""
+    while (w := ZH_CALL.sub(r"\1[전화 지움]", v)) != v:
+        v = w
+    return v
+
+
+def zh_tax(v):
+    """사업자번호 칸의 값에서 전화와 사람의 번호를 지운다. 사업자번호는 여덟 자리라 걸리지 않는다."""
+    return v if len(v) == 8 and v.isdigit() else TAX_PERSON.sub(NO_ID, ZH_PHONE.sub("[전화 지움]", v))
+
+
+def nl_text(v):
+    if len(v) < 10 or "0" not in v:
+        return v
+    w = NL_PHONE.sub("[전화 지움]", v)
+    return v if w == v else NL_ASK.sub(lambda m: (m[1] or m[2]) + clean.personal.GONE, NL_LIST.sub(clean.personal.GONE, w))
 
 
 def fr_phone(v, col=""):
@@ -596,7 +634,7 @@ def coord_cols(cols, rows):
     return out
 
 
-def tidy(b, sep=",", org=False, alt=(), french=False):
+def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False):
     """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다."""
     head = b[:4000].lstrip().lower()
     if head.startswith((b"<!doctype", b"<html", b"<?xml", b"%pdf", b"pk\x03\x04")):
@@ -619,6 +657,7 @@ def tidy(b, sep=",", org=False, alt=(), french=False):
         keep = [i for i in keep if cols[i].strip().lower() != "name"]
     who = {n for n, i in enumerate(keep) if i in zh_people(cols, first)} if alt else set()
     pay = [n for n, i in enumerate(keep) if alt and ZH_PAYEE.search(cols[i])]
+    memo = [n for n, i in enumerate(keep) if alt and "摘要" in cols[i]]   # 받은 곳 칸이 없는 보조금 표의 적요: '…教官王小明上校等'
     tax = [n for n, i in enumerate(keep) if alt and TAX_ID.search(cols[i])]
     kid = [n for n, i in enumerate(keep) if org and KID.search(cols[i]) and not KID_NOT.search(cols[i])]
     if org and alt:
@@ -641,16 +680,20 @@ def tidy(b, sep=",", org=False, alt=(), french=False):
             r = [clean.scrub_mail(r[i]) if i < len(r) else "" for i in keep]
             if french:
                 r = [fr_phone(v, cols[i]) for v, i in zip(r, keep)]
+            if dutch:
+                r = [nl_text(v) for v in r]
             if alt:
-                r = [ZH_TEL.sub(r"\1[전화 지움]", v) for v in r]
+                r = [zh_call(ZH_ID.sub(zh_id, ZH_TEL.sub(r"\1[전화 지움]", v))) if len(v) > 8 else v for v in r]
             for n in who:
                 if ZH_NAME.fullmatch(re.sub(r"\s+", "", r[n])):
                     r[n] = clean.personal.GONE
             if pay:
                 r = [zh_payee(v) if n in pay else zh_text(v) for n, v in enumerate(r)]
+            elif memo:
+                for n in memo:
+                    r[n] = zh_text(r[n])
             for n in tax:
-                if ZH_PHONE.fullmatch(r[n]):
-                    r[n] = "[전화 지움]"
+                r[n] = zh_tax(r[n])
             if kid:
                 num = {n: clean.number(r[n]) for n in kid}
                 low = [n for n, v in num.items() if v and v < 10]
@@ -753,7 +796,7 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             why = private(name, x["id"])
             if why:
                 raise Skip(why)
-            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH)
+            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH, name == "netherlands")
             if len(z) > SMALL or size + len(z) > SOURCE_FULL:
                 where = put(f"world-{name}", os.path.basename(f), z)
                 if os.path.exists(f):
