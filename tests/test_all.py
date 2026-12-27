@@ -533,6 +533,40 @@ class World(unittest.TestCase):
         self.assertEqual(gzip.decompress(z).decode().split(), ["學校,食材供應商統編", "甲,18010775", "乙,[전화", "지움]", "丙,[전화", "지움]"])
         self.assertEqual(gone, ["學校總機"])
 
+    def test_person_number_in_taiwan_tax_id(self):
+        """사업자번호 칸에 적힌 신분증 번호와 별표 붙은 전화는 지우고, 사업자번호와 등기, 인증 번호는 둔다. 번호는 지어낸 것."""
+        for v in ("A123456789", "a12345678", "A1234567890", "123456789", "9000000000", "B123***", "只有A123456789"):
+            self.assertIn("[번호 지움]", world.zh_tax(v), v)
+            self.assertNotIn("123", world.zh_tax(v), v)
+        for v in ("0900000000*", "(04)0000-000", "(08)-000-0000", "00 0000 0000", "08-0000000**", "055-00000"):
+            self.assertIn("[전화 지움]", world.zh_tax(v), v)
+        for v in ("18010775", "09601657", "4351626", "N074608", "台內社字第0910000000", "食品GMP第170040002號", "T200072004000001", "99-661009-00", "MOA1510141", "無", "0"):
+            self.assertEqual(world.zh_tax(v), v)
+        b = "學校,認證號碼,說明\n甲,A123456789,一、聯絡電話：03-0000000、03-0000001、03-0000002。\n乙,A123456788,編號07-10700000\n".encode()   # 검산이 맞는 것만
+        t = gzip.decompress(world.tidy(b, ",", True, world.CHINESE["taiwan"])[0]).decode()
+        self.assertEqual(t.splitlines()[1:], ["甲,[번호 지움],一、聯絡電話：[전화 지움]、[전화 지움]、[전화 지움]。", "乙,A123456788,編號07-10700000"])
+
+    def test_name_in_grant_memo(self):
+        """받은 곳 칸이 없는 보조금 표의 적요에서도 사람 이름을 지운다. 이름은 지어낸 것."""
+        b = "學校,補助計畫摘要\n甲,教官兼任行政職務王小明上校等8員加班費\n乙,教官遇缺遞補\n".encode()
+        t = gzip.decompress(world.tidy(b, ",", True, world.CHINESE["taiwan"])[0]).decode()
+        self.assertEqual(t.splitlines()[1:], ["甲,教官兼任行政職務[이름 지움]上校等8員加班費", "乙,教官遇缺遞補"])
+
+    def test_dutch_course_text(self):
+        """네덜란드 과정 소개 글의 강사 이름과 전화. 날짜와 과정 번호는 둔다. 이름은 지어낸 것."""
+        go = lambda v: gzip.decompress(world.tidy(f'CODE,OMSCHRIJVING\n1,"{v}"\n'.encode(), ",", True, (), False, True)[0]).decode().split(",", 2)[2].strip().strip('"')  # noqa: E731
+        self.assertEqual(go("Jan van der Test - Zwolle - 06-00000000"), "[이름 지움] - Zwolle - [전화 지움]")
+        self.assertEqual(go("contact op met Anna Test via 076-0000000."), "contact op met [이름 지움] via [전화 지움].")
+        for v in ("Tel: 024 0000000", "(079) 00 00 000", "0032-400000000"):
+            self.assertIn("[전화 지움]", go(v))
+        for v in ("per 01-08-2026", "ED0CBCEE-0776-1939-0671-54F0618D4488", "periode 01-04-2026 - 30-09-2026"):
+            self.assertEqual(go(v), v)
+
+    def test_cut_mail(self):
+        """끝이 잘린 주소도 전자우편이다."""
+        self.assertEqual(world.clean.scrub_mail("a.b@example.f, x"), "[메일 지움], x")
+        self.assertEqual(world.clean.scrub_mail("q@46.51,3.5"), "q@46.51,3.5")
+
     def test_people_among_payees(self):
         """대만 보조금 내역: 기관이 거의 다여도 사람 이름은 지우고, 기관과 원천이 가린 이름은 둔다. 이름은 지어낸 것."""
         orgs = [f"第{i}高級中學" for i in range(30)] + ["教育部", "曉劇場", "矯正署", "無", "許○瑋"]
