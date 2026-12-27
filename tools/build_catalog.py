@@ -36,7 +36,7 @@ PUBLIC = ("gov-lib-data", "culture-standard", "culture-files")   # 비공개 저
 BASE = {"data/population": "바탕(인구)", "data/ordinance": "제도와 연구", "data/council_minutes": "제도와 연구", "data/lofin": "교육 재정", "data/kosis": "평생교육",
         "data/schoollib": "독서와 학교도서관", "data/schoollib-teachers": "독서와 학교도서관", "data/closed-school": "학교 기본",
         "data/facility-open": "학교 기본", "data/school-location": "학교 기본", "data/lifelong-facility": "평생교육", "data/lifelong-lecture": "평생교육"}
-COLS = ["이름", "기관", "갈래", "원천", "저장소", "폴더", "상태", "수집일", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "시군구를 아는 줄", "이용조건", "공개 가능 여부"]
+COLS = ["이름", "기관", "갈래", "원천", "저장소", "폴더", "상태", "수집일", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "시군구를 아는 줄", "이용조건", "공개 가능 여부", "같은 자료"]
 MUST = ["원천", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "이용조건", "공개 가능 여부"]
 ONE_TIME, NO_PLACE, UNREAD = "한 시점(연도 칸 없음)", "지역 칸 없음", "안 올린 표라 안 읽음"
 EMPTY, NO_TABLE, NOT_READ = "빈 표", "표로 안 풀림", "안 읽음"
@@ -161,9 +161,12 @@ def portal_row(job):
     m, d = S.load_json(p), os.path.dirname(p)
     if m.get("상태") in ("주소만", "표 아님"):   # 받은 것이 아니므로 대조표에만
         return None
-    tabs, found, lost = [], [], 0
+    tabs, found, lost, held = [], [], 0, 0
     for i, t in enumerate(m.get("표", []), 1):
-        if t.get("파일"):
+        if t.get("파일") and row_unit.seen(m["번호"], i) == row_unit.PERSON:   # 내리기로 적은 표. 다시 거르기(reclean.py)가 아직 안 돌았어도 내린 것으로 센다
+            found.append(row_unit.PERSON)
+            held += 1
+        elif t.get("파일"):
             f = os.path.join(d, str(t["파일"]))
             rows = read(f) if not str(t["파일"]).startswith("http") and os.path.exists(f) else t if "연도 범위" in t and "코드가 붙은 줄" in t else None
             tabs.append((t.get("칸") or [], rows))
@@ -172,14 +175,15 @@ def portal_row(job):
         else:
             found.append(t.get("줄 하나") or row_unit.PERSON)   # 안 올린 표. '줄 하나' 를 적기 전에 내린 것은 모두 사람 단위라 내렸다
     u, y, c = look(tabs, m["자료"], places)
-    closed = m["상태"] in ("정리본 없음", "정리본 일부만")
+    state = m["상태"] if not held else "정리본 일부만" if tabs else "정리본 없음"
+    closed = state in ("정리본 없음", "정리본 일부만")
     if closed and not y:
         y = UNREAD
-    can = can_open(m["이용조건"], m["상태"])
+    can = can_open(m["이용조건"], state)
     if closed and row_unit.PERSON not in found:
         can = "아니오(줄 하나가 무엇인지 모름)"
     return {"이름": m["자료"], "기관": m["제공기관"], "갈래": m["갈래"], "원천": m["원천"], "저장소": "edu-data", "폴더": "data/portal/" + m["번호"],
-                "상태": m["상태"], "수집일": m["수집일"], "기준일": m["기준일"], "건수": S.num(m["건수"]) - lost, "줄 하나": kinds(found), "공간 단위": u or (("사람" if row_unit.PERSON in found else UNREAD) if closed else ""), "연도 범위": y,
+                "상태": state, "수집일": m["수집일"], "기준일": m["기준일"], "건수": S.num(m["건수"]) - lost, "줄 하나": kinds(found), "공간 단위": u or (("사람" if row_unit.PERSON in found else UNREAD) if closed else ""), "연도 범위": y,
                 "코드가 붙은 줄": 0 if closed and c == "" else c, "시군구를 아는 줄": known_rows(d), "이용조건": m["이용조건"], "공개 가능 여부": can}
 
 
@@ -253,6 +257,30 @@ def culture_row(job):
                 "저장소": r["저장소"], "폴더": r["폴더"], "상태": r["상태"], "수집일": r["수집일"], "기준일": r["기준일"], "건수": n, "줄 하나": kind or NOT_READ,
                 "공간 단위": old if old and u in ("", NO_PLACE) or r["폴더"] in BASE else u, "연도 범위": y, "코드가 붙은 줄": c, "시군구를 아는 줄": known_rows(d), "이용조건": lic,
                 "공개 가능 여부": can}
+
+
+def copies(index, notes):
+    """포털의 같은 자료가 이 저장소와 문화 쪽에 다 있으면 '같은 자료' 에 서로의 자리를 적는다(둘을 더하면 두 번 센다).
+    한쪽이 사람 단위거나 무엇인지 몰라 닫혔으면 다른 쪽도 '예' 로 두지 않는다. 표를 직접 보고 적은 것(문화 쪽 본 것)과 합성 자료는 그대로 둔다.
+    '가공에 안 쓰는 것' 은 사람을 가리키는 칸은 없으나 한 줄이 한 사람의 기록 한 건인 표."""
+    same = collections.defaultdict(list)
+    for r in index:
+        r["같은 자료"] = ""
+        m = re.search(r"data\.go\.kr/data/(\d+)", r["원천"])
+        if m:
+            same[m.group(1)].append(r)
+        if r["폴더"] in (notes.get("가공에 안 쓰는 것") or {}) and r["공개 가능 여부"].startswith("예"):
+            r["공개 가능 여부"] = "아니오(사람 단위 자료)"
+    seen = notes.get("문화 쪽 본 것") or {}
+    for rs in same.values():
+        if len({r["저장소"] for r in rs}) < 2:
+            continue
+        shut = [r for r in rs if re.search("사람 단위|줄 하나가 무엇인지", r["공개 가능 여부"])]
+        for r in rs:
+            r["같은 자료"] = " · ".join(f"{x['저장소']} {x['폴더']}" for x in rs if x["저장소"] != r["저장소"])
+            if shut and r not in shut and r["공개 가능 여부"].startswith("예") and r["폴더"] not in seen and r["줄 하나"] != "합성 자료":
+                r["공개 가능 여부"] = "아니오(같은 자료가 사람 단위)" if any("사람" in x["공개 가능 여부"] for x in shut) else "미확인(같은 자료의 줄 하나를 모름)"
+    return index
 
 
 def compare(root, index):
@@ -498,6 +526,7 @@ def build(root, repos, private="", today=None, log=print):
     BLOTTED.clear()
     old = S.load_csv(os.path.join(cat, "index.csv"))
     index = portal_rows(root, places) + world_rows(root) + culture_rows(repos, places)
+    copies(index, S.load_json(row_unit.RULES))
     cmp_ = compare(root, index)
     schools = school_region(read(os.path.join(repos, S.STD, "data", "school-location", "latest.csv.gz")), codes)
     meal = [r for f in sorted(glob.glob(os.path.join(root, "data", "portal", "15048978", "[0-9]*.csv.gz"))) for r in read(f)]
@@ -517,6 +546,7 @@ def build(root, repos, private="", today=None, log=print):
     meta = {"자료": "교육 자료 색인과 학교·행정구역 코드표", "만든 날": today, "만든 것": "tools/build_catalog.py",
             "색인": {"건수": len(index), "저장소별": count(index, "저장소"), "갈래별": count(index, "갈래"), "줄 하나별": count(index, "줄 하나"), "공간 단위별": count(index, "공간 단위"), "공개 가능 여부별": count(index, "공개 가능 여부"),
                    "빈칸": {c: sum(r[c] in ("", None) for r in index) for c in MUST}, "미확인": {c: sum(str(r[c]).startswith("미확인") for r in index) for c in MUST}},
+            "두 저장소에 다 있는 자료": sum(r["저장소"] == "edu-data" and r["같은 자료"] != "" for r in index),
             "대조표": {"건수": len(cmp_), "받음 여부별": count(cmp_, "받음 여부")},
             "학교표": {"학교": len(schools), "시군구코드 붙음": sum(r["시군구코드"] != "" for r in schools), "학교알리미 코드 붙음": sum(r["학교알리미 코드"] != "" for r in schools),
                     "원천": ["https://www.data.go.kr/data/15021148/standard.do", "https://www.data.go.kr/data/15048978/fileData.do (학교알리미 코드, 2021년도)"],

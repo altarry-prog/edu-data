@@ -113,6 +113,34 @@ class Rules(unittest.TestCase):
                 K.row_unit.RULES = old
         self.assertEqual([(r["줄 하나"], r["공개 가능 여부"]) for r in got], [("사람", "아니오(사람 단위 자료)"), ("글", "예"), (K.NOT_READ, "미확인(표를 안 읽음)")])
 
+    def test_copies(self):
+        """두 저장소에 다 있는 자료는 서로를 가리키고, 한쪽이 사람 단위면 다른 쪽도 '예' 가 아니다."""
+        def row(repo, folder, pk, kind="집계", can="예"):
+            return {"저장소": repo, "폴더": folder, "원천": f"https://www.data.go.kr/data/{pk}/fileData.do", "줄 하나": kind, "공개 가능 여부": can}
+        shut = "아니오(사람 단위 자료)"
+        rows = [row("edu-data", "data/portal/1", 1), row("culture-files", "data/1", 1), row("edu-data", "data/portal/2", 2, "사람", shut), row("culture-files", "data/2", 2),
+                row("edu-data", "data/portal/3", 3, "사람", shut), row("culture-files", "data/3", 3, "과정과 행사"), row("edu-data", "data/portal/4", 4, "합성 자료"), row("culture-files", "data/4", 4, "사람", shut),
+                row("edu-data", "data/portal/5", 5), row("culture-files", "data/5", 5, "모름", "미확인(줄 하나가 무엇인지 모름)"), row("edu-data", "data/portal/6", 6)]
+        K.copies(rows, {"문화 쪽 본 것": {"data/3": "과정과 행사"}, "가공에 안 쓰는 것": {"data/portal/6": "까닭"}})
+        self.assertEqual([r["공개 가능 여부"] for r in rows], ["예", "예", shut, "아니오(같은 자료가 사람 단위)", shut, "예", "예", shut, "미확인(같은 자료의 줄 하나를 모름)", "미확인(줄 하나가 무엇인지 모름)", shut])
+        self.assertEqual([rows[0]["같은 자료"], rows[1]["같은 자료"], rows[-1]["같은 자료"]], ["culture-files data/1", "edu-data data/portal/1", ""])
+
+    def test_portal_held(self):
+        """내리기로 적은 표는 다시 거르기가 돌기 전이라도 내린 것으로 센다."""
+        with tempfile.TemporaryDirectory() as t:
+            tab = {"파일": "1.csv.gz", "칸": ["가"], "건수": 1, "줄 하나": "집계"}
+            put(t, "data/portal/7/meta.json", obj={"자료": "가", "번호": "7", "상태": "성공", "제공기관": "나", "갈래": "학교 기본", "원천": "", "수집일": "", "기준일": "", "건수": 2, "이용조건": "제한 없음", "표": [tab, {**tab, "파일": "2.csv.gz"}]})
+            for n in "12":
+                put(t, f"data/portal/7/{n}.csv.gz", [{"가": "1"}])
+            old = K.row_unit.seen
+            try:
+                for notes, want in [({}, ("성공", "예")), ({2: "사람"}, ("정리본 일부만", "아니오(사람 단위 자료)")), ({1: "사람", 2: "사람"}, ("정리본 없음", "아니오(사람 단위 자료)"))]:
+                    K.row_unit.seen = lambda pk, i, path=None: notes.get(i, "")
+                    r = K.portal_row((os.path.join(t, "data/portal/7/meta.json"), PLACES))
+                    self.assertEqual((r["상태"], r["공개 가능 여부"]), want)
+            finally:
+                K.row_unit.seen = old
+
     def test_year_of(self):
         self.assertEqual([K.year_of(v) for v in ("1999", "1998-03-01", "43160", "45226.7", "", "미정")], ["1999", "1998", "2018", "2023", "", ""])
 
