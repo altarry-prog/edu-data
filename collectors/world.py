@@ -151,6 +151,10 @@ ACCOUNT = re.compile(r"((?:帳號|賬號|账号|帳戶號碼|\baccount (?:no\.?|
 MAP_AT = re.compile(r"(?<=@)-?\d{1,3}\.\d{4,},-?\d{1,3}\.\d{4,}(?:,[\d.]+[a-z])?|(?<=[?&]q=)-?\d{1,3}\.\d{4,},-?\d{1,3}\.\d{4,}")
 MAP_POINT = re.compile(r"""\{[^{}]*["']type["']\s*:\s*["']Point["'][^{}]*\}|\bPOINT ?Z? ?\(\s*-?\d{1,3}\.\d{3,}\s+-?\d{1,3}\.\d{3,}[^()]*\)""", re.I)
 
+MAP_KEY = re.compile(r"""(["'](?:lat|lon|lng|latitude|longitude)["']\s*:\s*)["']?-?\d{1,3}(?:\.\d+)?["']?""", re.I)   # 주소 칸의 JSON 속: "gps": {"lat": 54.89, "lon": 23.9}
+MAP_TEXT = re.compile(r"((?:座標|坐标|\bGPS)[^\d\n]{0,20}?)-?\d{1,3}\.\d{4,}(?:[^\d\n]{1,12}-?\d{1,3}\.\d{4,})?", re.I)   # 주소 글 속: 'GOOGLE座標位置:22.752706, 120.363934'
+MAP_SHAPE = re.compile(r"""(["']coordinates["']\s*:\s*)\[[-+\d\s.,\[\]eE]*\]""")   # 구역의 도형
+
 
 def is_id(m):
     """검산이 맞는 번호인가: IBAN, 홍콩과 싱가포르 신분증, 중국 신분증."""
@@ -177,6 +181,12 @@ def scrub_value(v):
             v = MAP_AT.sub("[좌표 지움]", v)
         if "oint" in v or "OINT" in v:
             v = MAP_POINT.sub("[좌표 지움]", v)
+        if "{" in v:
+            v = MAP_KEY.sub(r"\1null", v)
+        if "座標" in v or "坐标" in v or "GPS" in v.upper():
+            v = MAP_TEXT.sub(r"\1[좌표 지움]", v)
+        if "coordinates" in v:
+            v = MAP_SHAPE.sub(r"\1[]", v)
         if "=" in v:
             v = clean.URL_COORD.sub(r"\1=", v)
     return ID_LIKE.sub(lambda m: m[0] if not is_id(m) else "[계좌 지움]" if m["iban"] else NO_ID, v)

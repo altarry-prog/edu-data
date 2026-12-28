@@ -99,6 +99,15 @@ def write_csv(path, rows, cols, gz=False):
             f.write(b)
 
 
+def had_table(final):
+    """앞 판에 올린 표가 있는가."""
+    try:
+        with open(os.path.join(final, "meta.json"), encoding="utf-8") as f:
+            return any(p.get("파일") for p in json.load(f).get("표", []))
+    except (OSError, ValueError):
+        return False
+
+
 def withdraw(final, parts, put):
     """앞 판에서 Release 에 올렸는데 이번에는 올리지 않는 표가 있으면, 그 파일을 안내 한 줄로 덮어쓴다."""
     try:
@@ -137,6 +146,9 @@ def one(c, out, http, today, put=release.put):
             meta["원본 크기"] = len(b)
             got, note = tables.read(b, c.get("확장자", ""))
             if not got:
+                if had_table(os.path.join(out, c["pk"])):   # 앞 판은 표였다. 덮으면 줄을 잃으므로 앞 판을 두고 실패로 적는다
+                    st["비고"] = f"앞 판은 표였는데 이번 파일은 못 풂({note}), 앞 판을 둠"
+                    return st
                 st.update({"상태": "표 아님", "비고": note})
         else:
             rows, total = standard_rows(c["pk"], http)

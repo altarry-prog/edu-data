@@ -266,6 +266,20 @@ class Tables(unittest.TestCase):
         self.assertEqual(len(got), 2)
         self.assertEqual(got[0][1][0]["수"], "2")
 
+    def test_csv_named_xlsx(self):
+        """이름표만 xlsx 인 CSV 는 표로 푼다. 웹 화면이나 글이 아닌 파일은 아니다."""
+        for enc in ("cp949", "utf-8-sig", "utf-16"):
+            self.assertEqual(tables.read("학교,수\n가초,2\n".encode(enc), "xlsx")[0][0][1], [{"학교": "가초", "수": "2"}], enc)
+        for b in (b"<html><table>a,b</table></html>", b"\x01\x00\x02,\n1,2\n", b"", b"\xff\xff\xff,1\n2,3\n"):
+            self.assertEqual(tables.read(b, "xlsx"), ([], "xlsx"))
+        self.assertEqual(tables.read("가,나\n1,2\n".encode(), "hwpx"), ([], "hwpx"))
+
+    def test_tabs_inside_quotes(self):
+        t = '"가 ID","나","다",\n"1","' + "글\n\t\t\t\t\t" * 20 + '","b",\n'
+        r = tables.read(t.encode(), "csv")[0][0][1]
+        self.assertEqual((r[0]["가 ID"], r[0]["다"], len(r)), ("1", "b", 1))
+        self.assertEqual(tables.read("가\t나\t다\n1\t2, 3\t4\n".encode(), "csv")[0][0][1], [{"가": "1", "나": "2, 3", "다": "4"}])
+
     def test_pdf_and_bomb(self):
         self.assertEqual(tables.read(b"%PDF-1.4")[0], [])
         old, tables.MAX_UNZIP = tables.MAX_UNZIP, 5
@@ -359,6 +373,21 @@ class Files(unittest.TestCase):
         self.go(web(ok))
         self.cat("1", day="2026-02-01")
         self.go(web(ok, broken="1"))
+        self.assertTrue(os.path.exists(os.path.join(self.d, "data/portal/1/1.csv.gz")))
+
+    def test_unreadable_refresh_keeps_old_table(self):
+        """앞 판은 표였는데 이번 파일을 못 풀면 앞 판을 두고 실패로 적는다(다시 받기든 원천이 고쳤든)."""
+        self.cat("1")
+        self.go(web({"1": "학교명\n가초\n".encode()}))
+        os.makedirs(os.path.join(self.d, "catalog"), exist_ok=True)
+        with open(os.path.join(self.d, "catalog", "recheck.json"), "w", encoding="utf-8") as f:
+            json.dump({"다시 받기": {"판": "a", "portal": ["1"]}}, f)
+        bad = web({"1": b"%PDF-1.4"})
+        self.go(bad)
+        self.assertEqual(self.states(), {"1": "성공"})
+        self.cat("1", day="2026-02-01")
+        self.go(bad)
+        self.assertEqual(self.states(), {"1": "실패"})
         self.assertTrue(os.path.exists(os.path.join(self.d, "data/portal/1/1.csv.gz")))
 
     def test_no_derivative_is_link_only(self):
@@ -899,6 +928,11 @@ class WorldUnit(unittest.TestCase):
                      ("帳號：0012345678901", "帳號：[계좌 지움]"), ("https://maps.x/@48.85661,2.35222,15z", "https://maps.x/@[좌표 지움]"), ("https://m/?q=48.8566,2.3522", "https://m/?q=[좌표 지움]"),
                      ("https://m/?lat=48.8566&lng=2.3522&z=1", "https://m/?lat=&lng=&z=1"), ('{"type": "Point", "coordinates": [2.35, 48.85]}', "[좌표 지움]")):
             self.assertEqual(world.scrub_value(v), w if "신분증" not in w else w.replace("[신분증 번호 지움]", world.NO_ID))
+        self.assertEqual(world.scrub_value('{"city": "Vilnius", "gps": {"lat": 54.893889, "lon": 23.9}}'), '{"city": "Vilnius", "gps": {"lat": null, "lon": null}}')
+        self.assertEqual(world.scrub_value("1號 GOOGLE座標位置:22.752706, 120.363934"), "1號 GOOGLE座標位置:[좌표 지움]")
+        self.assertEqual(world.scrub_value("Coordonnées GPS : 48.698815, 2.172714"), "Coordonnées GPS : [좌표 지움]")
+        self.assertEqual(world.scrub_value("GPS 1.5 m, 座標系統"), "GPS 1.5 m, 座標系統")
+        self.assertEqual(world.scrub_value('{"coordinates": [[[[2.875, 47.84], [2.876, 47.85]]]], "type": "MultiPolygon"}'), '{"coordinates": [], "type": "MultiPolygon"}')
         for v in ("DE89370400440532013001", "A123456(4)", "S1234567A", "110105194912310021", "123456789012345678", "1234.567890", "point (a) of the act", "FR12345678901234", "https://x/?q=school", "2019-2020 12345678"):
             self.assertEqual(world.scrub_value(v), v)
 
