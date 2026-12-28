@@ -1,21 +1,11 @@
 {
  "설명": "이미 올린 표 가운데 지금 규칙으로 다시 거를 것(collectors/reclean.py). 새로 더하면 판을 올린다. \"다시 받기\" 는 거르기가 멀쩡한 값을 지워서 원천에서 다시 받아야 하는 자료이고, 번호를 더하면 그 안의 판을 올린다(collectors/portal_files.py). 그 안의 world 는 '날짜' 보다 앞서 본 해외 표를 다시 받는 것(collectors/world.py). \"남은 Release\" 는 표가 본문으로 옮겨 간 뒤 Release 에 남은 옛 파일이고 안내 한 줄로 덮는다",
- "판": "2026-12-28-3",
+ "판": "2026-12-29",
  "portal": [],
  "world": {
-  "france": [
-   "data-es-recensement-des-equipements-sportifs-et-lieux-de-pratique-complet",
-   "fr-en-donnees-cartes-mouvement-interdepartemental-premier-degre-public",
-   "fr-en-territoires-educatifs-ruraux"
-  ],
   "france_sup": [
-   "curiexplore-pays",
-   "domain-assets",
    "export-des-organisations-exposees-dans-scanr",
-   "fr-esr-fete-de-la-science"
-  ],
-  "taiwan": [
-   "40181_0"
+   "fr-esr-etablissements-publics-prives-impliques-recherche-developpement"
   ]
  },
  "다시 받기": {
