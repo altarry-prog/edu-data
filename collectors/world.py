@@ -661,6 +661,8 @@ CHINESE = {"hongkong": ("big5hkscs", "gb18030"), "taiwan": ("big5hkscs", "gb1803
 
 
 FRENCH = ("france", "france_sup")
+FR_LEGAL = re.compile(r"^(?:code_de_categorie_juridique|legalcategory)$")   # 프랑스 법인 분류 코드 칸(INSEE 네 자리)
+FR_SOLO = re.compile(r'^(?:\{"code": ")?(?:1\d{3}|2110|2210|2310|2385)(?!\d)')   # 개인사업자(1로 시작)와 사람끼리 만든 모임. 상호가 사람 이름이고 주소가 집일 수 있다
 
 
 def zh_payee(v):
@@ -709,6 +711,7 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None):
         raise Skip("사람마다 한 줄인 자료로 보임")
     names = people_cols(cols, first) | coord_cols(cols, first) | {i for i, c in enumerate(cols) if french and FR_DROP.match(c.strip())}
     solo = next((i for i, c in enumerate(cols) if french and c.strip() == "org_pers"), None)   # 기관과 개인이 섞인 명부: 개인 줄은 뺀다
+    legal = next((i for i, c in enumerate(cols) if french and FR_LEGAL.match(c.strip())), None)
     keep = [i for i, c in enumerate(cols) if i not in names and not DROP.search(re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", c.strip()))]   # '姓    名' 도 뺀다
     if any(re.search(r"reason for travel", c, re.I) for c in cols):   # 직원 출장 내역: 줄마다 직원 이름
         keep = [i for i in keep if cols[i].strip().lower() != "name"]
@@ -735,6 +738,8 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None):
         w.writerow([cols[i] for i in keep])
         for r in itertools.chain(first, rd):
             if not r or (solo is not None and solo < len(r) and r[solo] == "Personne"):
+                continue
+            if legal is not None and legal < len(r) and FR_SOLO.match(r[legal].strip()):
                 continue
             r = [scrub_value(r[i]) if i < len(r) else "" for i in keep]
             if french:

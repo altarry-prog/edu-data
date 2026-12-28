@@ -733,6 +733,15 @@ class World(unittest.TestCase):
         self.assertEqual((gzip.decompress(z).decode().split("\r\n"), n, gone), (["ville,org_pers,note", "Lyon,Organisme,[전화 지움]", ""], 1, ["geo", "animateurs"]))
         self.assertIn("06 12 34 56 78", gzip.decompress(world.tidy(b, ",", True)[0]).decode())   # 다른 나라 표에서는 숫자를 건드리지 않는다
 
+    def test_french_sole_traders(self):
+        """개인사업자 줄은 상호가 사람 이름이고 주소가 집일 수 있어 뺀다. 회사와 코드 꼴이 다른 외국 기관은 둔다."""
+        b = "libelle,code_de_categorie_juridique\nA B,1500\nC D,2210\nSMEL,5499\nLycee,7331\nX,\nY,2900\n".encode()
+        z, n, *_ = world.tidy(b, ",", True, (), True)
+        self.assertEqual((n, gzip.decompress(z).decode().split("\r\n")[1:-1]), (4, ["SMEL,5499", "Lycee,7331", "X,", "Y,2900"]))
+        self.assertEqual(world.tidy(b, ",", True)[1], 6)   # 프랑스 표에만
+        b = 'id,legalcategory\n1,"{""code"": ""1000"", ""label"": null}"\n2,"{""code"": ""5710"", ""label"": null}"\n3,{}\n4,"{""code"": ""111""}"\n'.encode()
+        self.assertEqual(world.tidy(b, ",", True, (), True)[1], 3)
+
     def test_wide_cell(self):
         self.assertEqual(world.tidy(b"a,b\n1," + b"x" * 200000 + b"\n")[1], 1)
 
