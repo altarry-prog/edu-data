@@ -67,6 +67,22 @@ class Rules(unittest.TestCase):
         self.assertEqual([K.one_row("가", None), K.one_row("가", []), K.one_row("가", None, noted="글")], ["", K.EMPTY, "글"])
         self.assertEqual([K.kinds(["글", "집계", "집계"]), K.kinds(["글", ""]), K.kinds([])], ["집계 · 글", "", ""])   # 하나라도 못 읽었으면 빈칸
 
+    def test_refine(self):
+        """강좌 하나가 한 줄인 표를 '집계' 로 두지 않는다. 사람과 모름, 진짜 집계는 그대로."""
+        for kind, cols, want in [("집계", ["연번", "강좌명", "개강일", "강의일수"], "과정과 행사"), ("집계", ["과정명", "졸업생수"], "집계"), ("집계", ["시설명", "정원", "주요프로그램"], "집계"),
+                                 ("집계", ["교육기관명", "교육인원", "교육기간"], "집계"), ("기관과 시설", ["INSTT_NM", "LCTRE_NM", "EDC_START_DAY"], "과정과 행사"),
+                                 ("과정과 행사", ["등록번호", "교육관명", "종목명", "소재지"], "기관과 시설"), ("과정과 행사", ["시설명", "강좌명"], "과정과 행사"),
+                                 ("사람", ["강좌명", "접수일자"], "사람"), ("모름", ["강좌명", "접수일자"], "모름")]:
+            self.assertEqual(K.refine(kind, cols), want, cols)
+        self.assertEqual(K.refine("집계", ["프로그램", "기간"], [{"프로그램": "12", "기간": "3"}] * 3), "집계")   # 이름 칸처럼 보여도 값이 숫자면 센 값이다
+
+    def test_twice(self):
+        """이름이 바뀐 시도의 같은 줄이 두 이름으로 함께 있으면 센다. 한쪽에만 있거나 해가 다르면 세지 않는다."""
+        def row(sido, name, y="2001"):
+            return {"CTPV_NM": sido, "CLS_CO_NM": name, "CLS_CO_YR": y}
+        rows = [row("전라남도", "가 초"), row("전남광주통합특별시", "가초"), row("광주광역시", "나초"), row("전남광주통합특별시", "나초", "2002"), row("경기도", "가초")]
+        self.assertEqual([K.twice(rows), K.twice([{"학교명": "가"}]), K.twice([])], [1, 0, 0])
+
     def test_fallen(self):
         a = {"저장소": "x", "폴더": "1", "이름": "가", "건수": 10}
         self.assertEqual(K.fallen([a], [{**a, "이름": "나"}]), [])   # 이름만 바뀐 것은 사라진 것이 아니다
