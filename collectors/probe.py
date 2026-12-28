@@ -1,8 +1,17 @@
-"""원천이 Actions 에서 열리는지 본다(키 값은 찍지 않고 있는지만 본다). 사용: python3 collectors/probe.py [주소 파일]"""
+"""원천이 Actions 에서 열리는지 본다(키 값은 찍지 않고 있는지만 본다). 사용: python3 collectors/probe.py [주소 파일]
+
+공공데이터포털 파일데이터 주소는 파일까지 받아 생김새만 찍는다(첫 바이트, 압축 속 이름, 앞 두 줄의 꼴). 글자는 가려서 값은 로그에 남지 않는다.
+"""
+import io
 import os
 import re
 import sys
 import urllib.request
+import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fetch  # noqa: E402
+import tables  # noqa: E402
 
 URLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "catalog", "probe_urls.txt")
 KEYS = ("DATA_GO_KR_KEY", "KOSIS_KEY", "SCHOOLINFO_KEY", "NEIS_KEY", "GG_KEY", "CHILDINFO_KEY")
@@ -20,12 +29,51 @@ def look(url, timeout=25):
         return f"못 엶 {type(e).__name__}: {str(e)[:120]}"
 
 
+def enc(b):
+    """앞부분만 잘라 읽을 때의 글자 틀(글자 가운데서 잘려도 틀리지 않게)."""
+    if b[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return "utf-16"
+    try:
+        b[:60000].decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError as e:
+        return "utf-8" if e.start > 59990 else "cp949"
+
+
+def shape(b, n=4):
+    """앞 몇 줄의 꼴: 글자는 '가', 'a', 숫자는 '0' 으로 바꾼다(따옴표, 쉼표, 줄바꿈은 그대로)."""
+    t = b[:60000].decode(enc(b), "replace")
+    t = re.sub(r"[^\W\d_A-Za-z]+", "가", re.sub(r"\d+", "0", re.sub(r"[A-Za-z]+", "a", t)))
+    return [x[:400] for x in t.splitlines()[:n]]
+
+
+def look_file(url, get=fetch.portal_file):
+    """공공데이터포털 파일의 생김새 한 줄씩."""
+    try:
+        b, how = get(url)
+    except Exception as e:  # noqa: BLE001
+        return [f"못 엶 {type(e).__name__}: {str(e)[:120]}"]
+    if b is None:
+        return [f"파일 없음: {how}"]
+    out = [f"{len(b)}B 첫 바이트 {b[:16].hex(' ')}"]
+    if b[:2] != b"PK":
+        return out + shape(b)
+    z = zipfile.ZipFile(io.BytesIO(b))
+    for i in z.infolist()[:12]:
+        out.append(f"  {re.sub(r'[^A-Za-z0-9./_]', '?', i.filename)[-60:]} {i.file_size}B")
+        if i.filename.lower().endswith(".csv") and len(out) < 20:
+            out += ["    " + repr(x) for x in shape(z.read(i))]
+    return out
+
+
 def main(path=URLS):
     for k in KEYS:
         print(f"키 {k}: {'있음' if os.environ.get(k) else '없음'}")
     for u in (x.strip() for x in open(path, encoding="utf-8")):
         if u and not u.startswith("#"):
             print(u, "→", look(u), flush=True)
+            if "data.go.kr/data/" in u and "fileData" in u:
+                print("\n".join(look_file(u)), flush=True)
 
 
 if __name__ == "__main__":

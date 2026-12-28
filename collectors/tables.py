@@ -70,6 +70,27 @@ def unquote(t):
     return got if sum(abs(len(r) - n) <= 1 for r in got) >= len(got) * 0.8 else t
 
 
+def is_text(b):
+    """이름표는 xlsx 인데 속은 CSV 인 파일이 있다. 0 바이트가 없고 글자로 풀리면 글이다."""
+    if b[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return True
+    if not b.strip() or b"\0" in b or b.lstrip()[:1] in (b"<", b"{", b"["):
+        return False
+    for enc in ("utf-8-sig", "cp949"):
+        try:
+            b.decode(enc)
+            return True
+        except UnicodeDecodeError:
+            continue
+    return False
+
+
+def delimiter(t):
+    """쉼표인지 탭인지. 따옴표 안의 글(탭으로 들여 쓴 본문)은 세지 않는다."""
+    t = re.sub(r'"[^"]*(?:"|$)', "", t[:20000])[:2000]
+    return "\t" if t.count("\t") > t.count(",") else ","
+
+
 def read(b, ext=""):
     """[(이름, [줄 사전])], 비고. 표로 못 풀면 빈 목록."""
     if b[:4] == b"%PDF":
@@ -77,10 +98,10 @@ def read(b, ext=""):
     if b[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
         return [], "옛 xls 또는 hwp"
     if b[:2] != b"PK":
-        if ext and ext not in ("csv", "txt", "tsv"):
+        if ext and ext not in ("csv", "txt", "tsv") and not (ext in ("xlsx", "xls") and is_text(b)):
             return [], ext
         t = decode(b)
-        rows = to_dicts(unquote(list(csv.reader(io.StringIO(t, newline=""), delimiter="\t" if t[:2000].count("\t") > t[:2000].count(",") else ","))))
+        rows = to_dicts(unquote(list(csv.reader(io.StringIO(t, newline=""), delimiter=delimiter(t)))))
         return ([("표", rows)] if rows else []), "" if rows else "줄 없음"
     z = zipfile.ZipFile(io.BytesIO(b))
     if sum(i.file_size for i in z.infolist()) > MAX_UNZIP:
