@@ -1,15 +1,9 @@
 {
- "판": "2026-12-28-3",
+ "판": "2026-12-29",
  "날짜": "2026-12-28",
  "끝낸 것": [
-  "world/france/data-es-recensement-des-equipements-sportifs-et-lieux-de-pratique-complet",
-  "world/france/fr-en-donnees-cartes-mouvement-interdepartemental-premier-degre-public",
-  "world/france/fr-en-territoires-educatifs-ruraux",
-  "world/france_sup/curiexplore-pays",
-  "world/france_sup/domain-assets",
   "world/france_sup/export-des-organisations-exposees-dans-scanr",
-  "world/france_sup/fr-esr-fete-de-la-science",
-  "world/taiwan/40181_0"
+  "world/france_sup/fr-esr-etablissements-publics-prives-impliques-recherche-developpement"
  ],
  "실패": {}
 }
