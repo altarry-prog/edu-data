@@ -18,11 +18,16 @@ DROP = re.compile(f"{CONTACT}|{COORD}|{PERSON}|{POST}", re.I)
 PEOPLE = re.compile(r"묻고\s*답하기|질의\s*응답|민원|댓글|이용자별|회원\s*정보|신청자|신청\s*정보|참여자\s*(?:명단|정보)|상담\s*(?:신청|내역|글)|익명\s*신고")
 # 숫자(교장 수)일 수도 이름일 수도 있는 칸: 값이 사람 이름 꼴일 때만 뺀다. 책의 저자 칸은 둔다
 ROLE_COL = re.compile(r"교장|교감|원장|원감|행정실장|총장|이사장|설립자|운영자|감독(?:명|자|관)?$|연구원$|수상자|대학장|예금주|예약자|구연자|구술자|채록자|발표자")
-SHORT_PHONE = re.compile(r"\s*(?!(?:19|20)\d\d-(?:19|20)\d\d)\d{3,4}-\d{4}\s*")   # 지역번호 없는 전화. 2025-2026 같은 학년도는 아니다
+SHORT_PHONE = re.compile(r"\s*(?!1\d{3}-(?:1\d|20)\d\d|(?:19|20)\d\d-(?:19|20)\d\d)\d{3,4}-\d{4}\s*")   # 지역번호 없는 전화. 2025-2026 같은 학년도나 1567-1608 같은 생몰년은 아니다
 LONG = 300   # 글자 수 평균이 이보다 길면 게시글 본문으로 보고 뺀다
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 MAIL_WIDE = re.compile(r"[\w.%+-]+@[\w\u0300-\u036f-]+(?:\.[\w\u0300-\u036f-]+)*\.[^\W\d_]+")   # 영문이 아닌 글자나 밑줄이 든 주소: 'a@sorbonne-université.fr'
 PHONE = re.compile(r"(?<![0-9])(?:0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}|0(?:2|[3-6][1-5]|1[016789]|70|50[0-9]?)[-.)\s]{0,2}[0-9]{3,4}[-.\s][0-9]{4}(?![0-9])|1[568][0-9]{2}-[0-9]{4}(?![0-9])|010[2-9][0-9]{7}(?![0-9]))")
+YEARS = re.compile(r"(1[568]\d\d)-(1[5-9]\d\d|20[0-3]\d)")   # 생몰년과 기간: '1567-1608', '1894-1910'
+HOTLINE = {1522, 1533, 1544, 1566, 1577, 1588, 1599, 1600, 1644, 1660, 1661, 1666, 1668, 1670, 1688, 1800, 1811, 1833, 1855, 1877, 1899}
+CALL = re.compile(r"(?:(?<![가-힣])문\s*의|전화|연락|상담|콜\s*센터|고객\s*센터|예약|번호|접수|☎|☏|\btel|\bt[.:]|\bcall)[^\d]{0,12}$", re.I)
+CODE_HEAD = re.compile(r"(?<![A-Za-z가-힣])(?!(?:T|F|M|P|H|HP|TEL|FAX)$)[A-Z]{1,3}$")   # 'G' 뒤에 붙은 열한 자리는 분류 번호다
+UUID = re.compile(r"(?<![0-9a-f])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
 PHONE_WIDE = re.compile(r"(?<![0-9./-])0(?:2|[3-6][1-5]|1[016789]|70|50[0-9]?)(?: ?[-/·] ?[0-9]{3,4} ?[-·] ?\.?[0-9]{4}|-[0-9]{3,4}-\.[0-9]{4})(?![0-9])")   # '042 -716 -1234', '031/481-1234', '031·8030·1234'
 WIDE_MAIL = re.compile(r"[A-Za-z0-9._%+-]+ ?[@＠] ?[A-Za-z0-9.-]+\.[A-Za-z]{2,}")   # 골뱅이 앞뒤를 띄우거나 전각으로 쓴 주소
 # 강좌 안내 글에 강사 개인 계좌와 예금주 이름이 적혀 있다(2026-12-28 수집 점검). 은행이나 계좌라는 말 뒤의 번호만 지운다
@@ -48,6 +53,23 @@ KID_ITEM = re.compile(r"(?:학생|원아|유아|아동|재학생|졸업|입학|�
 TOTAL = re.compile(r"^\s*(?:합\s*계|총\s*계|소\s*계|계|전\s*체)\s*$")
 
 
+def scrub_phone(v):
+    """전화번호를 지운다. 연도 범위, 분류 번호, 파일 이름 속 식별 번호는 둔다. 안내 말('문의', '☎')이 앞에 있으면 연도처럼 보여도 전화로 본다."""
+    ids = [m.span() for m in UUID.finditer(v)] if "-" in v else []
+
+    def sub(m):
+        before = v[max(0, m.start() - 20):m.start()]
+        y = YEARS.fullmatch(m[0])
+        if y and not CALL.search(before):
+            a, b = int(y[1]), int(y[2])
+            if a <= b and (a not in HOTLINE or b - a <= 150):
+                return m[0]
+        if any(a <= m.start() and m.end() <= b for a, b in ids) or re.fullmatch(r"\d{11}|1\d{3}-\d{4}", m[0]) and CODE_HEAD.search(before):
+            return m[0]
+        return "[전화 지움]"
+    return PHONE.sub(sub, v)
+
+
 def scrub(v):
     if not isinstance(v, str) or not v:
         return v
@@ -59,7 +81,7 @@ def scrub(v):
         v = URL_COORD.sub(r"\1=", v)
     if "@" in v or "＠" in v:
         v = WIDE_MAIL.sub("[메일 지움]", EMAIL.sub("[메일 지움]", v))
-    return scrub_account(PHONE_WIDE.sub("[전화 지움]", PHONE.sub("[전화 지움]", v)))
+    return scrub_account(PHONE_WIDE.sub("[전화 지움]", scrub_phone(v)))
 
 
 def scrub_account(v):

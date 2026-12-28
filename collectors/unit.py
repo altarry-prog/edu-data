@@ -165,6 +165,8 @@ WHO = re.compile(r"^(?:성명|이름|(?:학생|교육생|수강생|신청자|신
 
 def gate(pk, i, good, gone, name, why="", path=None):
     """(줄 하나가 무엇인지, 안 올릴 까닭). good 은 거르고 난 줄(실제로 올릴 칸), gone 은 뺀 칸 이름. why 는 앞선 규칙이 이미 정한 까닭."""
+    if not why and gone and not any(good):   # 칸이 모두 빠져 빈 표만 남은 것을 '성공' 으로 적지 않는다
+        why = "거르고 나니 남은 칸이 없음"
     if why:
         return PERSON if "사람" in why or "한 명" in why else "", why
     mark = seen(pk, i, path)

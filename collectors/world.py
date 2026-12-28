@@ -3,7 +3,8 @@
 - 원천: 아래 SOURCES. 원천마다 목록을 전부 catalog.csv 로 남기고, 열린 이용조건의 표를 받는다.
 - 결과: data/world/<원천>/ 에 <표>.csv.gz, catalog.csv(목록과 받은 상태), meta.json. 전체는 data/world/meta.json
 - 묶은 크기가 1MB 를 넘는 표는 이 저장소의 Release `world-<원천>` 에 두고, catalog.csv '자리' 칸에 주소를 적는다(저장소가 커지지 않게).
-- 연락처, 좌표, 사람 이름 칸은 뺀다. 학교 단위 자료가 섞인 원천(기관=True)과 학교 칸이 있는 표는 학생 수 10명 미만도 가린다.
+- 올리기 전에 표마다 줄 하나가 무엇인지 본다(world_unit.py). 사람이거나 무엇인지 모르면 올리지 않는다.
+- 연락처, 좌표, 사람 이름 칸은 뺀다. 값 속의 신분증 번호, 계좌번호, 지도 좌표도 지운다. 학교 단위 자료가 섞인 원천(기관=True)과 학교 칸이 있는 표는 학생 수 10명 미만도 가린다.
 - 원천끼리는 함께, 한 원천 안에서는 하나씩 쉬어 가며 받는다. 표 하나, 원천 하나가 실패해도 나머지는 끝까지 간다.
 - 이어받기: 원천 갱신일이 같으면 다시 받지 않는다. 실패는 7일 뒤 다시(원천이 아니라 Release 에 못 올린 것은 다음 실행에 바로).
 사용: python3 collectors/world.py [--only uis,oecd] [--minutes 80] [--max 0]
@@ -29,6 +30,8 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean  # noqa: E402
 import release  # noqa: E402
+import unit  # noqa: E402
+import world_unit  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SMALL = 100 * 1024              # 묶은 뒤 이보다 크면 Release 로
@@ -37,7 +40,7 @@ RAW_MAX = 500 * 1024 * 1024
 RETRY_DAYS = 7
 NOTICE = gzip.compress("안내\n공개 기준에 맞지 않아 내린 표이거나 자리를 옮긴 표입니다\n".encode("utf-8-sig"), mtime=0)
 csv.field_size_limit(1 << 30)     # 지도 도형이 든 칸은 13만 글자를 넘는다
-CAT = ["id", "제목", "갱신일", "이용조건", "주소", "상태", "줄", "크기", "자리", "뺀 칸", "가린 칸", "비고", "수집일"]
+CAT = ["id", "제목", "갱신일", "이용조건", "주소", "상태", "줄", "크기", "자리", "뺀 칸", "가린 칸", "비고", "수집일", "줄 하나"]
 EDU = re.compile(r"educat|school|pupil|student|teacher|kindergarten|early childhood|childcare|literacy|apprentic|universit|tertiary|"
                  r"vocational|lifelong|adult learning|\bPISA\b|\bTALIS\b|\bPIAAC\b", re.I)
 DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|(?<![a-z])fax(?![a-z])|e-?mail|courriel|latitude|longitude|coordonn|coordinates|coord_?[xy]|g[ée]o_?(?:point|loc|shape)|^position$|^lat$|^lon$|^lng$|"
@@ -47,6 +50,7 @@ DROP = re.compile(r"t[ée]l[ée]?phone|\btel\b|(?<![a-z])fax(?![a-z])|e-?mail|co
                   r"(?<![a-z])phone|faxnumm|^mail(?:_|$)|_mail$|传真|电话|联络|联系(?:人|电话)|负责人|经度|纬度|姓名|主持人|供應商名稱|^latlng$|^long$|"
                   r"name_of_(?:school_)?principal|personne_referente|^porteur$|^(?:id|lien_scanr)_porteur$|officer\s*/\s*member|作者$|得獎者|獲獎者|受獎人|指導(?:教師|老師)$|開課老師|教師名稱|董事長|總機|手機|^equip_prop_nom$|"
                   r"(?<![a-z])vp_name|專線|市話|local ?call|信箱|得獎同學|獲獎人員|團隊名單|課程教師|指導教授|填表人|出席委員|^主席$|同等職位人員職稱|"
+                  r"^nir$|num[ée]ro_(?:de_)?s[ée]curit[ée]_sociale|burgerservice|^bsn(?:_?nummer)?$|passport_?(?:no|num)|national_?(?:insurance_?)?(?:id|number)$|^nric|身[分份][證证]|護照號|护照号|^iban$|bank_?account|account_?number|rekeningnummer|銀行帳號|銀行賬號|"
                   r"^telnum$|^easting$|^northing$|^座標|^坐標|^坐标|[xy]座標$|^名字$|name of officer", re.I)
 FAMILY = re.compile(r"^(?:father|mother|p[èe]re|m[èe]re|vader|moeder|父親|母親)(?:['_ ]?s?[_ ]?name)?$", re.I)   # 부모 이름 칸이 있으면 사람마다 한 줄인 자료
 # 칸 이름이 그냥 name 이어도 값이 사람 이름 꼴이면 뺀다: 'Mr. PANG Chor-fu', 'Abbott, Arthur', 'HO Yin-ping', 'Nelly DUPONT'
@@ -61,11 +65,11 @@ ZH_COUNT = re.compile(r"人[數数次]")
 ZH_KID_NOT = re.compile(r"教師|助教(?!保)|(?:核定|招生)(?!.*實際註冊)|招收|教师|職員|教職|老師|教授|講師|志工|外賓|報考|錄取|率|%|％|比|平均|名額(?!之實際)|班級|班[數数]|代[碼码號]|編號|名[稱称]|[說説]明|[備备][註注]|類[別型]|类[别型]|性別|性别|有無|床|金額|經費|費用|元|面積|校數|校数|連線|年度$|日期|網址")
 ZH_SCHOOL = re.compile(r"學校(?:名稱|代碼|編號|別)|学校(?:名称|编号)|^學校$|校名|校別|系所|科系|科別|學生|学生|畢業生|僑生")
 # 원천이 '기관 단위' 가 아니어도 학교 칸이 있는 표가 있다(영국 학교별 성적과 진로, 싱가포르 폴리테크닉). 그런 표에서는 학교가 적힌 줄의 학생 수를 본다
-SCHOOL = re.compile(r"^school_(?:name|urn|laestab)$|^trust_name$|course_code$|^instellings(?:code|naam)$", re.I)
+SCHOOL = re.compile(r"^(?:school|institution|university|establishment|provider|college)(?:[_ ]?(?:name|code|id|urn|laestab|number|no))?$|^trust_name$|course_code$|^instellings(?:code|naam)$", re.I)
 NO_SCHOOL = {"", "z", "x", "c", "total", "all schools"}   # 나라나 시도 합계 줄의 학교 칸
 SCHOOL_KID = re.compile(r"pupil|student|cohort_count|entries_count|number_achieving|inscope_count|eligible_(?:boys|girls)|enrol|intake|(?:_9[1457]|_entering|_engmath|_slotfill)_total$|"
-                        r"^(?:dip)?(?:man|vrouw)_?\d{4}$|^jaar_\d{4}$|^(?:bbl|bolvt|boldt|ex|entree|bovensectoraal)$|^sectorkamer_|^niet_gespecificeerd|^instroom (?:mbo|opleiding)$|^totaal mbo$", re.I)
-SCHOOL_NOT = re.compile(r"percent|ratio|teacher|average|_sum$|code|name|naam|institution|school_count|description|status|score|level$|year_group$", re.I)
+                        r"^(?:dip)?(?:man|vrouw)_?\d{4}$|^jaar_\d{4}$|^(?:bbl|bolvt|boldt|ex|entree|bovensectoraal)$|^sectorkamer_|^niet_gespecificeerd|^instroom (?:mbo|opleiding)$|^totaal mbo$|(?:^|\W)(?:fte|headcount)$|(?:census|attendance)\W+(?:fte|headcount)", re.I)   # 끝의 둘은 호주 태즈메이니아의 학년별 학생 수
+SCHOOL_NOT = re.compile(r"percent|staff|ratio|teacher|average|_sum$|code|name|naam|institution|school_count|description|status|score|level$|year_group$", re.I)
 _WORD = re.compile(r"count|percent(?:age)?|total|number|students?|pupils?|eligible|published|_")   # '12명' 칸과 '40%' 칸의 이름을 견줄 때 떼는 말
 _TWIN = ((re.compile(r"boys"), "girls"), (re.compile(r"withenglishasfirstlanguage"), "witheal"), (re.compile(r"not(?=disadv)"), ""))
 
@@ -137,6 +141,45 @@ NL_PHONE = re.compile(r"(?<![\w/=.+-])(?:(?:\+|00)3[12][\s.()-]{0,3}\d(?:[\s.()-
 _NL_NAME = r"[A-Z][\w'’-]+(?:\s(?:van|de|der|den|ten|ter|het|'t))*(?:\s[A-Z][\w'’-]+)+"
 NL_LIST = re.compile(rf"{_NL_NAME}(?= - [^-\n]{{2,40}} - \[전화 지움\])")
 NL_ASK = re.compile(rf"((?:cursusleider|docent|trainer|met)\s){_NL_NAME}(?=\s(?:bellen|via|op)\b[^.]{{0,20}}\[전화 지움\])|((?:cursusleider|docent|trainer|met)\s){_NL_NAME}(?=\s(?:bellen of appen )?via\s\[전화 지움\])")
+
+
+# 값 속의 신분증 번호와 계좌번호. 꼴만 보면 코드와 헷갈려 검산이 맞는 것만 지운다. 네덜란드 BSN, 프랑스 NIR 은 숫자뿐이라 칸 이름(DROP)으로만 거른다
+ID_LIKE = re.compile(r"(?<![A-Za-z0-9])(?:(?P<iban>[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?)|(?P<hk>[A-Z]{1,2}\d{6} ?\([0-9A]\))|(?P<sg>[STFG]\d{7}[A-Z])|(?P<cn>[1-6]\d{5}(?:19|20)\d{2}(?:0[1-9]|1[0-2])[0-3]\d{4}[0-9X]))(?![A-Za-z0-9])")
+IBAN_LEN = dict(zip("AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MT NL NO PL PT RO SE SI SK".split(),
+                    (20, 16, 22, 21, 28, 24, 22, 18, 20, 24, 18, 27, 22, 27, 21, 28, 22, 26, 27, 21, 20, 20, 21, 27, 31, 18, 15, 28, 25, 24, 24, 19, 24)))
+ACCOUNT = re.compile(r"((?:帳號|賬號|账号|帳戶號碼|\baccount (?:no\.?|number)|\bIBAN|\brekeningnummer|\bBSB)\s*[:：#]?\s*)\d[\d -]{6,}\d", re.I)
+MAP_AT = re.compile(r"(?<=@)-?\d{1,3}\.\d{4,},-?\d{1,3}\.\d{4,}(?:,[\d.]+[a-z])?|(?<=[?&]q=)-?\d{1,3}\.\d{4,},-?\d{1,3}\.\d{4,}")
+MAP_POINT = re.compile(r"""\{[^{}]*["']type["']\s*:\s*["']Point["'][^{}]*\}|\bPOINT ?Z? ?\(\s*-?\d{1,3}\.\d{3,}\s+-?\d{1,3}\.\d{3,}[^()]*\)""", re.I)
+
+
+def is_id(m):
+    """검산이 맞는 번호인가: IBAN, 홍콩과 싱가포르 신분증, 중국 신분증."""
+    v = re.sub(r"[ ()]", "", m[0])
+    if m["iban"]:
+        return IBAN_LEN.get(v[:2]) == len(v) and int("".join(str(int(c, 36)) for c in v[4:] + v[:4])) % 97 == 1
+    if m["hk"]:
+        w = [36] * (9 - len(v)) + [int(c, 36) for c in v[:-1]]
+        return (sum(a * b for a, b in zip(w, range(9, 1, -1))) + int(v[-1], 16)) % 11 == 0
+    if m["sg"]:
+        n = (sum(int(a) * b for a, b in zip(v[1:8], (2, 7, 6, 5, 4, 3, 2))) + (4 if v[0] in "TG" else 0)) % 11
+        return v[-1] == ("JZIHGFEDCBA" if v[0] in "ST" else "XWUTRQPNMLK")[n]
+    return "10X98765432"[sum(int(a) * b for a, b in zip(v, (7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2))) % 11] == v[-1]
+
+
+def scrub_value(v):
+    """어느 원천이든 값 속에서 지울 것: 전자우편, 신분증 번호, 계좌번호, 지도 좌표."""
+    v = clean.scrub_mail(v)
+    if len(v) < 9:
+        return v
+    if v[:1] != "-" and not v.replace(".", "", 1).isdigit():   # 수만 든 칸은 건너뛴다
+        v = ACCOUNT.sub(r"\1[계좌 지움]", v)
+        if "@" in v or "q=" in v:
+            v = MAP_AT.sub("[좌표 지움]", v)
+        if "oint" in v or "OINT" in v:
+            v = MAP_POINT.sub("[좌표 지움]", v)
+        if "=" in v:
+            v = clean.URL_COORD.sub(r"\1=", v)
+    return ID_LIKE.sub(lambda m: m[0] if not is_id(m) else "[계좌 지움]" if m["iban"] else NO_ID, v)
 
 
 def zh_id(m):
@@ -634,8 +677,9 @@ def coord_cols(cols, rows):
     return out
 
 
-def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False):
-    """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다."""
+def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None):
+    """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다.
+    gate(칸, 줄, 뺀 칸) 는 줄 하나가 무엇인지 보고, 올리면 안 되는 표면 Skip 을 낸다."""
     head = b[:4000].lstrip().lower()
     if head.startswith((b"<!doctype", b"<html", b"<?xml", b"%pdf", b"pk\x03\x04")):
         raise RuntimeError("표가 아닌 것이 옴")
@@ -647,14 +691,19 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False):
     cols = next(rd, [])
     if len(cols) < 2:
         raise RuntimeError("칸이 하나뿐")
+    first = list(itertools.islice(rd, 2000))
+    at = world_unit.title_rows(cols, first)
+    if at >= 0:   # 머리글 앞에 제목 줄이 있는 표. 제목 줄을 머리글로 보면 이름과 전화 칸을 못 알아본다
+        cols, first = first[at], first[at + 1:]
     if any(FAMILY.match(c.strip()) for c in cols):
         raise Skip("사람마다 한 줄인 자료로 보임")
-    first = list(itertools.islice(rd, 2000))
     names = people_cols(cols, first) | coord_cols(cols, first) | {i for i, c in enumerate(cols) if french and FR_DROP.match(c.strip())}
     solo = next((i for i, c in enumerate(cols) if french and c.strip() == "org_pers"), None)   # 기관과 개인이 섞인 명부: 개인 줄은 뺀다
     keep = [i for i, c in enumerate(cols) if i not in names and not DROP.search(re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", c.strip()))]   # '姓    名' 도 뺀다
     if any(re.search(r"reason for travel", c, re.I) for c in cols):   # 직원 출장 내역: 줄마다 직원 이름
         keep = [i for i in keep if cols[i].strip().lower() != "name"]
+    if gate:
+        gate([cols[i] for i in keep], [[r[i] if i < len(r) else "" for i in keep] for r in first if r], [c for i, c in enumerate(cols) if i not in keep])
     who = {n for n, i in enumerate(keep) if i in zh_people(cols, first)} if alt else set()
     pay = [n for n, i in enumerate(keep) if alt and ZH_PAYEE.search(cols[i])]
     memo = [n for n, i in enumerate(keep) if alt and "摘要" in cols[i]]   # 받은 곳 칸이 없는 보조금 표의 적요: '…教官王小明上校等'
@@ -677,7 +726,7 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False):
         for r in itertools.chain(first, rd):
             if not r or (solo is not None and solo < len(r) and r[solo] == "Personne"):
                 continue
-            r = [clean.scrub_mail(r[i]) if i < len(r) else "" for i in keep]
+            r = [scrub_value(r[i]) if i < len(r) else "" for i in keep]
             if french:
                 r = [fr_phone(v, cols[i]) for v, i in zip(r, keep)]
             if dutch:
@@ -695,7 +744,7 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False):
             for n in tax:
                 r[n] = zh_tax(r[n])
             if kid:
-                num = {n: clean.number(r[n]) for n in kid}
+                num = {n: (small if home else clean.number)(r[n]) for n in kid}
                 low = [n for n, v in num.items() if v and v < 10]
                 rest = [(v, n) for n, v in num.items() if v and v >= 10]
                 for n in low:
@@ -721,6 +770,26 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False):
     if not lines:
         raise RuntimeError("0줄")
     return out.getvalue(), lines, [cols[i] for i in range(len(cols)) if i not in keep], hid
+
+
+def gate(name, r, path=None):
+    """tidy 에 넘길 문지기. 본 것을 상태표 줄(r)의 '줄 하나' 에 적는다."""
+    def look(cols, rows, gone):
+        gone = [*gone, *(c for c in (r.get("뺀 칸") or "").split(" | ") if c)]   # 앞서 거를 때 뺀 이름 칸도 본다
+        r["줄 하나"], why = world_unit.gate(name, r["id"], cols, rows, r.get("제목", ""), gone, path)
+        if why:
+            raise Skip(why)
+    return look
+
+
+def again(root, name):
+    """(날짜, 표 id 들): catalog/recheck.json "다시 받기" 의 world. 그 날짜보다 앞서 본 표만 한 번 다시 받는다."""
+    try:
+        with open(os.path.join(root, "catalog", "recheck.json"), encoding="utf-8") as f:
+            d = (json.load(f).get("다시 받기") or {}).get("world") or {}
+    except (OSError, ValueError):
+        d = {}
+    return d.get("날짜", ""), set(d.get(name, []))
 
 
 def read_cat(p):
@@ -751,7 +820,7 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             json.dump(meta, f, ensure_ascii=False, indent=1)
         log(f"[{name}] {meta['상태']} {meta['비고']}")
         return meta
-    rows, size, done, bad, note = [], 0, 0, 0, ""
+    rows, size, done, bad, note, redo = [], 0, 0, 0, "", again(root, name)
 
     def lower(was, r):
         """Release 에 있던 표가 본문으로 옮겨 가거나 내려가면 옛 파일을 안내 한 줄로 덮는다. 두면 옛 규칙으로 거른 표가 계속 공개된다."""
@@ -776,7 +845,10 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
                 log(f"[{name}] 못 옮김 {x['id'][:40]} {str(e)[:80]}")
         size += int(r["크기"] or 0) if r["상태"] == "성공" and r["자리"] == "본문" else 0
         recent = r["수집일"] and "Release 못" not in r["비고"] and (dt.date.fromisoformat(today) - dt.date.fromisoformat(r["수집일"])).days < RETRY_DAYS
-        if (same and r["상태"] == "성공" and (os.path.exists(f) or r["자리"].startswith("http"))) or (same and r["상태"] == "목록만") or (same and r["상태"] == "실패" and recent):
+        told = r["상태"] == "목록만" and r["비고"].startswith("줄 하나가 무엇인지 모름") and unit.seen(f"world/{name}", x["id"])   # 사람이 보고 적어 준 뒤
+        if told or (x["id"] in redo[1] and r["수집일"] < redo[0]):
+            pass
+        elif (same and r["상태"] == "성공" and (os.path.exists(f) or r["자리"].startswith("http"))) or (same and r["상태"] == "목록만") or (same and r["상태"] == "실패" and recent):
             continue
         if note or (max_n and done >= max_n):
             r["상태"] = r["상태"] or "대기"
@@ -796,7 +868,7 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             why = private(name, x["id"])
             if why:
                 raise Skip(why)
-            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH, name == "netherlands")
+            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH, name == "netherlands", gate(name, r))
             if len(z) > SMALL or size + len(z) > SOURCE_FULL:
                 where = put(f"world-{name}", os.path.basename(f), z)
                 if os.path.exists(f):
@@ -819,6 +891,12 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             bad += 1
         log(f"[{name}] {r['상태']} {r['줄']} {x['id'][:40]} {x['제목'][:60]} {r['비고'][:90]}")
         sleep(pause)
+    now = {x["id"] for x in items}
+    for i, r in old.items():   # 원천이 목록에서 뺀 표. 파일은 공개돼 있으므로 줄을 지켜 다음 거르기에도 걸리게 한다
+        if i not in now and r["상태"] == "성공":
+            r["비고"] = r["비고"] or f"원천 목록에서 빠짐({today})"
+            size += int(r["크기"] or 0) if r["자리"] == "본문" else 0
+            rows.append(r)
     with open(os.path.join(out, "catalog.csv"), "w", encoding="utf-8-sig", newline="") as h:
         w = csv.DictWriter(h, CAT, extrasaction="ignore")
         w.writeheader()

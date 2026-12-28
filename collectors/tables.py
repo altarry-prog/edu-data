@@ -61,6 +61,15 @@ def to_dicts(t):
     return [dict(zip(cols, r + [""] * (len(cols) - len(r)))) for r in t[h + 1:] if any(str(c).strip() for c in r)]
 
 
+def unquote(t):
+    """줄 전체가 따옴표로 묶여 한 칸으로 읽힌 CSV 를 줄마다 한 번 더 푼다. 풀어도 칸 수가 맞지 않으면 그대로 둔다."""
+    if len(t) < 2 or len(t[0]) != 1 or t[0][0].count(",") < 2 or sum(len(r) == 1 for r in t) < len(t) * 0.9:
+        return t
+    got = [next(csv.reader(io.StringIO(r[0], newline="")), []) if len(r) == 1 else r for r in t]
+    n = len(got[0])
+    return got if sum(abs(len(r) - n) <= 1 for r in got) >= len(got) * 0.8 else t
+
+
 def read(b, ext=""):
     """[(이름, [줄 사전])], 비고. 표로 못 풀면 빈 목록."""
     if b[:4] == b"%PDF":
@@ -71,7 +80,7 @@ def read(b, ext=""):
         if ext and ext not in ("csv", "txt", "tsv"):
             return [], ext
         t = decode(b)
-        rows = to_dicts(list(csv.reader(io.StringIO(t, newline=""), delimiter="\t" if t[:2000].count("\t") > t[:2000].count(",") else ",")))
+        rows = to_dicts(unquote(list(csv.reader(io.StringIO(t, newline=""), delimiter="\t" if t[:2000].count("\t") > t[:2000].count(",") else ","))))
         return ([("표", rows)] if rows else []), "" if rows else "줄 없음"
     z = zipfile.ZipFile(io.BytesIO(b))
     if sum(i.file_size for i in z.infolist()) > MAX_UNZIP:
