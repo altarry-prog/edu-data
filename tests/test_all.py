@@ -3,6 +3,7 @@ import gzip
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,7 @@ import release  # noqa: E402
 import tables  # noqa: E402
 import unit  # noqa: E402
 import world  # noqa: E402
+import world_unit  # noqa: E402
 
 ROW = {"목록키": "1", "목록유형": "FILE", "목록명": "", "분류체계": "", "제공기관": "", "확장자(데이터포맷)": "CSV", "수정일": "2026-01-01",
        "목록 URL": "https://www.data.go.kr/data/1/fileData.do", "관리부서 전화번호": "032-000-0000"}
@@ -776,7 +778,7 @@ class Reclean(unittest.TestCase):
     def test_all(self):
         def gz(t):
             return gzip.compress(t.encode("utf-8-sig"), mtime=0)
-        far = {"https://r/download/portal-2/2_1.csv.gz": gz("학교명,총장\n가대,홍길동\n"), "https://r/download/world-taiwan/t.csv.gz": "年度,得獎者\n1,王小明\n".encode()}   # world.get 은 압축을 풀어서 준다
+        far = {"https://r/download/portal-2/2_1.csv.gz": gz("학교명,총장\n가대,홍길동\n"), "https://r/download/world-taiwan/t.csv.gz": "年度,學校名稱,校長\n1,甲國小,王小明\n".encode()}   # world.get 은 압축을 풀어서 준다
         put = {}
 
         def http(u):
@@ -799,7 +801,7 @@ class Reclean(unittest.TestCase):
             reclean.save(j(d, "catalog", "recheck.json"), {"판": "1", "portal": ["4", "1", "2", "3"], "world": {"taiwan": ["t"]}})
             go = lambda: reclean.run(d, http=http, put=lambda t, n, b: put.update({(t, n): gzip.decompress(b).decode("utf-8-sig")}), log=lambda *_: None)  # noqa: E731
             self.assertEqual(list(go()), ["portal/4"])
-            self.assertEqual({k: v.split() for k, v in put.items()}, {("portal-2", "2_1.csv.gz"): ["학교명", "가대"], ("world-taiwan", "t.csv.gz"): ["年度", "1"]})
+            self.assertEqual({k: v.split() for k, v in put.items()}, {("portal-2", "2_1.csv.gz"): ["학교명", "가대"], ("world-taiwan", "t.csv.gz"): ["年度,學校名稱", "1,甲國小"]})
             with gzip.open(j(d, "data", "portal", "1", "1.csv.gz"), "rt", encoding="utf-8-sig") as f:
                 self.assertEqual(f.read().split(), ["학교명", "가초"])
             self.assertEqual({s["pk"]: s["상태"] for s in pf.load(j(d, "data", "portal", "_state.csv"))}, {"1": "성공", "2": "성공", "3": "정리본 없음", "4": "성공"})
@@ -824,6 +826,109 @@ class Reclean(unittest.TestCase):
             for x in (far, near):
                 self.assertEqual((x["상태"], x["자리"], x["줄"]), ("목록만", "", ""))
                 self.assertTrue(x["비고"])
+
+
+class ValuesKept(unittest.TestCase):
+    """거르기가 멀쩡한 값을 지우던 것(2026-12-28): 생몰년, 분류 번호, 파일 이름, 줄 전체가 따옴표인 CSV."""
+    def test_years_are_not_phones(self):
+        for v in ("최양업, 1821-1861", "정약용(1562-1636)", "학문의 역사 1567-1608", "1894-1910", "1899-1990", "G01030203040", "a300671d-1567-4123-8ffe-bba0e565abcd"):
+            self.assertEqual(clean.scrub(v), v)
+        for v in ("문의 1588-1900", "☎ 1577-1366", "대표전화 1544-1900", "1588-1234", "1588-2000", "1899-1234", "TEL" + "010" + "2" * 8, "홍 " + "010" + "2" * 8, "02-123-4567"):
+            self.assertIn("[전화 지움]", clean.scrub(v), v)
+            self.assertFalse(re.search(r"\d{4}$", clean.scrub(v)), v)
+
+    def test_year_column_stays(self):
+        rows = [{"제목": f"가{i}", "발행년도": f"15{60 + i}-16{10 + i}"} for i in range(9)]
+        self.assertEqual(clean.clean(rows, "0", "고서 목록")[:2], (rows, []))
+
+    def test_whole_line_quoted(self):
+        b = '"가 ID,""나"",""다"",""라"""\r\n"1,""a,b"",""1567-1608"",""x"""\r\n"2,""c\n둘째 줄"",""d"",""y"""\r\n'.encode()
+        got = tables.read(b, "csv")[0][0][1]
+        self.assertEqual(got, [{"가 ID": "1", "나": "a,b", "다": "1567-1608", "라": "x"}, {"가 ID": "2", "나": "c\n둘째 줄", "다": "d", "라": "y"}])
+        same = [{"글": "가, 나, 다, 라"}, {"글": "마"}]   # 칸이 하나뿐인 표의 쉼표는 건드리지 않는다
+        self.assertEqual(tables.read('글\n"가, 나, 다, 라"\n마\n'.encode(), "csv")[0][0][1], same)
+
+    def test_no_column_is_not_success(self):
+        self.assertEqual(unit.gate("0", 1, [{}, {}], ["가"], "자료")[1], "거르고 나니 남은 칸이 없음")
+
+
+class WorldUnit(unittest.TestCase):
+    """해외 표를 올리기 전 단계(2026-12-28): 줄 하나, 제목 줄, 값 속 번호와 좌표."""
+    def look(self, text, name="", gone=()):
+        r = list(csv.reader(io.StringIO(text)))
+        return world_unit.look(r[0], r[1:], name, gone)[0]
+
+    def test_person(self):
+        P = world_unit.PERSON
+        self.assertEqual(self.look("Student ID,Gender,Year Level\n" + "".join(f"{i},F,7\n" for i in range(30))), P)
+        self.assertEqual(self.look("Gender,Age,Position\nF,34,Teacher\nM,41,Principal\n"), P)
+        self.assertEqual(self.look("sexe,date_naissance,ville\nF,1990-01-01,Lyon\n"), P)
+        self.assertEqual(self.look("Destination,Reason for travel,Cost\nSeoul,x,100\n"), P)
+        self.assertEqual(self.look("學校,職稱\n甲國小,教師\n", gone=["姓名"]), P)
+        self.assertEqual(self.look("學年度,學校\n114,甲\n", "教師名單"), P)
+
+    def test_not_person(self):
+        for t, k in (("Year,Sex,Age group,Enrolments\n2020,F,5-9,100\n2020,M,5-9,120\n", "집계"), ("geo,sex,age,2019,2020\nKR,F,Y5,1,2\n", "집계"), ("學年度,學校名稱,男學生人數\n114,甲,30\n", "집계"),
+                     ("School Name,Suburb\nA,B\n", "기관과 시설"), ("titre,lien\na,http://b\n", "책과 글"), ("instelling,opleiding\na,b\n", "기관과 시설")):
+            self.assertEqual(self.look(t), k, t)
+
+    def test_unknown_waits_for_a_mark(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "u.json")
+            reclean.save(f, {"본 것": {"world/uk/b": "코드와 갈래", "world/uk/c": "사람"}})
+            go = lambda i: world_unit.gate("uk", i, ["aa", "bb"], [["x", "y"]], path=f)  # noqa: E731
+            self.assertIn("줄 하나가 무엇인지 모름", go("a")[1])
+            self.assertEqual(go("b"), ("코드와 갈래", ""))
+            self.assertIn("한 사람", go("c")[1])
+
+    def test_title_row(self):
+        t = b"List of schools 2026,,\n,,\nSchool,Telephone,Email\nA,123,b\n"
+        z, n, gone, _ = world.tidy(t, ",", True)
+        self.assertEqual((gzip.decompress(z).decode("utf-8-sig").split("\r\n")[:2], n, gone), (["School", "A"], 1, ["Telephone", "Email"]))
+
+    def test_school_headcount_by_grade(self):
+        """칸 이름에 학생이라는 말이 없는 학교별 학생 수(호주 태즈메이니아, 퀸즐랜드)도 1~9 를 가린다. 교직원 수는 둔다."""
+        t = b"SCHOOL NAME,2018 - GRADE 11 - FTE,1ST TERM CENSUS - HEADCOUNT - 2020 - YEAR 12,TEACHING STAFF FTE\nA,2.7,3,4\nB,28.1,196,5\n"
+        got = gzip.decompress(world.tidy(t, ",", True)[0]).decode("utf-8-sig").split("\r\n")
+        self.assertEqual(got[1:3], ["A,<10,<10,4", "B,28.1,196,5"])
+        t = b"School Code,School,2014,2015\n1,A,232,7\n2,B,611,616\n"
+        self.assertIn("1,A,232,<10", gzip.decompress(world.tidy(t, ",", True)[0]).decode())
+
+    def test_values(self):
+        for v, w in (("DE89 3704 0044 0532 0130 00", "[계좌 지움]"), ("GB82WEST12345698765432", "[계좌 지움]"), ("ID A123456(3)", "ID [신분증 번호 지움]"), ("S1234567D", "[신분증 번호 지움]"), ("11010519491231002X", "[신분증 번호 지움]"),
+                     ("帳號：0012345678901", "帳號：[계좌 지움]"), ("https://maps.x/@48.85661,2.35222,15z", "https://maps.x/@[좌표 지움]"), ("https://m/?q=48.8566,2.3522", "https://m/?q=[좌표 지움]"),
+                     ("https://m/?lat=48.8566&lng=2.3522&z=1", "https://m/?lat=&lng=&z=1"), ('{"type": "Point", "coordinates": [2.35, 48.85]}', "[좌표 지움]")):
+            self.assertEqual(world.scrub_value(v), w if "신분증" not in w else w.replace("[신분증 번호 지움]", world.NO_ID))
+        for v in ("DE89370400440532013001", "A123456(4)", "S1234567A", "110105194912310021", "123456789012345678", "1234.567890", "point (a) of the act", "FR12345678901234", "https://x/?q=school", "2019-2020 12345678"):
+            self.assertEqual(world.scrub_value(v), v)
+
+    def test_collect(self):
+        """사람 표는 안 올리고, 원천이 뺀 표의 줄은 지키고, 다시 받을 표는 한 번만 다시 받고, 망 오류가 나도 끝까지 간다."""
+        def boom():
+            raise OSError("끊김")
+        hits = []
+
+        def good(i):
+            hits.append(i)
+            return b"School,Students total\nA,10\n"
+        L = {"p": lambda: b"Gender,Age,Position\nF,34,T\n", "x": boom, "a": lambda: good("a"), "b": lambda: good("b"), "gone": lambda: good("gone")}
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "catalog"))
+
+            def go(ids, day, redo=None):
+                reclean.save(os.path.join(d, "catalog", "recheck.json"), {"다시 받기": {"world": redo or {}}})
+                src = {"z": ("t", "h", "CC-BY", lambda http: [world.item(i, i, "1", "u", L[i], "CC-BY") for i in ids], 0, True)}
+                m = world.collect("z", root=d, http=None, today=day, log=lambda *_: None, sleep=lambda *_: None, sources=src)
+                return m, world.read_cat(os.path.join(d, "data", "world", "z", "catalog.csv"))
+            m, c = go(["p", "x", "gone", "a", "b"], "2026-12-01")
+            self.assertEqual({k: r["상태"] for k, r in c.items()}, {"p": "목록만", "x": "실패", "gone": "성공", "a": "성공", "b": "성공"})
+            self.assertIn("한 사람", c["p"]["비고"])
+            self.assertEqual(c["a"]["줄 하나"], "집계")
+            for _ in range(2):
+                m, c = go(["p", "a", "b"], "2026-12-28", {"날짜": "2026-12-28", "z": ["a"]})
+            self.assertEqual(hits, ["gone", "a", "b", "a"])
+            self.assertEqual((c["gone"]["상태"], m["건수"]), ("성공", 3))
+            self.assertIn("목록에서 빠짐", c["gone"]["비고"])
 
 
 class PublicData(unittest.TestCase):
