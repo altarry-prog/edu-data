@@ -60,6 +60,13 @@ def look_file(url, get=fetch.portal_file):
     if b[:2] != b"PK":
         return out + shape(b)
     z = zipfile.ZipFile(io.BytesIO(b))
+    if "xl/workbook.xml" in z.namelist():   # 제목 줄을 잘못 찾는 엑셀: 제목으로 고른 줄과 그 위만. 사람 이름이 들 수 있는 아래 줄은 안 찍는다
+        for name, t in tables._xlsx(z):
+            fill = [sum(1 for c in r if c) for r in t[:6]]
+            h = next((i for i, f in enumerate(fill) if f >= max(fill) * 0.8), 0)
+            out.append(f"  {name} 제목 {h + 1}째 줄, 칸 수 {fill}")
+            out += ["    " + "|".join(r)[:700] for r in t[:h]]
+        return out
     for i in z.infolist()[:12]:
         out.append(f"  {re.sub(r'[^A-Za-z0-9./_]', '?', i.filename)[-60:]} {i.file_size}B")
         if i.filename.lower().endswith(".csv") and len(out) < 20:
