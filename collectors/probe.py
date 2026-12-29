@@ -12,6 +12,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch  # noqa: E402
 import tables  # noqa: E402
+import world  # noqa: E402
 
 URLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "catalog", "probe_urls.txt")
 KEYS = ("DATA_GO_KR_KEY", "KOSIS_KEY", "SCHOOLINFO_KEY", "NEIS_KEY", "GG_KEY", "CHILDINFO_KEY")
@@ -69,6 +70,10 @@ def look_file(url, get=fetch.portal_file):
 def main(path=URLS):
     for k in KEYS:
         print(f"키 {k}: {'있음' if os.environ.get(k) else '없음'}")
+    try:   # 이 명부가 닫히면 프랑스 인증 기관 표 셋을 새로 못 거른다. 수만 찍는다
+        print("프랑스 기관 명부의 개인사업자 번호", len(world.solo_ids("france_sup", world.FR_BY_ID[0], world.get)), "개", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print("프랑스 기관 명부 못 엶", type(e).__name__, str(e)[:120], flush=True)
     for u in (x.strip() for x in open(path, encoding="utf-8")):
         if u and not u.startswith("#"):
             print(u, "→", look(u), flush=True)

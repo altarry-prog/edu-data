@@ -664,6 +664,23 @@ FRENCH = ("france", "france_sup")
 FR_LEGAL = re.compile(r"^(?:code_de_categorie_juridique|legalcategory)$")   # 프랑스 법인 분류 코드 칸(INSEE 네 자리)
 FR_SOLO = re.compile(r'^(?:\{"code": ")?(?:1\d{3}|2110|2210|2310|2385)(?!\d)')   # 개인사업자(1로 시작)와 사람끼리 만든 모임. 상호가 사람 이름이고 주소가 집일 수 있다
 
+FR_BY_ID = ("fr-esr-cir-et-cii-organismes-et-bureaux-de-style-agrees", "organismes-experts-bureaux-2-style-stylistes-agrees-credit-d-impot-recherche-cir",
+            "organismes-prives-agrees-credit-dimpot-innovation-cii")   # 분류 코드 칸이 없어 사업자번호로 개인사업자를 가리는 표
+FR_BOOK = ("https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets/fr-esr-etablissements-publics-prives-impliques-recherche-developpement"
+           "/exports/csv?delimiter=%2C&select=siren%2Ccode_de_categorie_juridique")
+
+
+def solo_ids(name, i, http):
+    """같은 원천의 기관 명부에서 개인사업자로 적힌 사업자번호들. 명부를 못 읽으면 오류를 낸다(거르지 않은 채 올리지 않는다)."""
+    if name != "france_sup" or i not in FR_BY_ID:
+        return frozenset()
+    b = http(FR_BOOK)
+    rows = csv.DictReader(io.StringIO((gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b).decode("utf-8-sig"), newline=""))
+    out = frozenset(r["siren"].strip() for r in rows if FR_SOLO.match((r.get("code_de_categorie_juridique") or "").strip()) and (r.get("siren") or "").strip())
+    if not out:
+        raise RuntimeError("프랑스 기관 명부에서 개인사업자를 하나도 못 찾음")
+    return out
+
 
 def zh_payee(v):
     """'받은 곳' 칸의 값 하나: 기관은 두고 사람 이름만 지운다."""
@@ -689,7 +706,7 @@ def coord_cols(cols, rows):
     return out
 
 
-def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None):
+def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, solos=()):
     """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다.
     gate(칸, 줄, 뺀 칸) 는 줄 하나가 무엇인지 보고, 올리면 안 되는 표면 Skip 을 낸다."""
     head = b[:4000].lstrip().lower()
@@ -712,6 +729,9 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None):
     names = people_cols(cols, first) | coord_cols(cols, first) | {i for i, c in enumerate(cols) if french and FR_DROP.match(c.strip())}
     solo = next((i for i, c in enumerate(cols) if french and c.strip() == "org_pers"), None)   # 기관과 개인이 섞인 명부: 개인 줄은 뺀다
     legal = next((i for i, c in enumerate(cols) if french and FR_LEGAL.match(c.strip())), None)
+    siren = next((i for i, c in enumerate(cols) if solos and c.strip() == "siren"), None)
+    if solos and siren is None:
+        raise RuntimeError("사업자번호 칸이 없어 개인사업자를 못 가림")
     keep = [i for i, c in enumerate(cols) if i not in names and not DROP.search(re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", c.strip()))]   # '姓    名' 도 뺀다
     if any(re.search(r"reason for travel", c, re.I) for c in cols):   # 직원 출장 내역: 줄마다 직원 이름
         keep = [i for i in keep if cols[i].strip().lower() != "name"]
@@ -740,6 +760,8 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None):
             if not r or (solo is not None and solo < len(r) and r[solo] == "Personne"):
                 continue
             if legal is not None and legal < len(r) and FR_SOLO.match(r[legal].strip()):
+                continue
+            if siren is not None and siren < len(r) and r[siren].strip() in solos:
                 continue
             r = [scrub_value(r[i]) if i < len(r) else "" for i in keep]
             if french:
@@ -883,7 +905,7 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             why = private(name, x["id"])
             if why:
                 raise Skip(why)
-            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH, name == "netherlands", gate(name, r))
+            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH, name == "netherlands", gate(name, r), solo_ids(name, x["id"], http))
             if len(z) > SMALL or size + len(z) > SOURCE_FULL:
                 where = put(f"world-{name}", os.path.basename(f), z)
                 if os.path.exists(f):

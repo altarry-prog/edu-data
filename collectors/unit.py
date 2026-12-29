@@ -56,6 +56,23 @@ KINDS = [
 KINDS = [(k, re.compile(v, re.I)) for k, v in KINDS]
 
 
+# 센 값처럼 보이지만 한 사람의 기록에도 있는 칸. 이것만 있으면 '집계' 의 까닭이 되지 못한다(2026-12-29, 사람 기록 40개 자료가 이 틈으로 올라갔음)
+WEAK = re.compile(r"시간|점수|평점|총점|인덱스|시퀀스|일련|시수|차시|학점|가격|요금|기간|일수|나이|급수|진도율|진행[률율]|반영[률율]|출석[률율]|(?:이력|찾기|현황)건$|순$|분$", re.I)
+_ACT = r"(?:수강생?|수료증?|이수증?|입과|응시(?:접수)?|수험|교육생|훈련생|학습자(?:사용자)?|회원|이용자|사용자|응답자?|퀴즈응답|설문결과|진도(?:출석)?|출석|대출|발급|(?:(?!채널)[가-힣]{2,4})?신청(?:시간)?|(?:[가-힣]{2}\s?)?제출|접속|직원사번|사번|입학신청)"
+# 한 사람이 한 일 한 건을 가리키는 번호. '신청번호', '수강생식별번호', '입과번호(ENRL_NO)', '발급인덱스', '회원ID(마스킹)'
+ACT_ID = re.compile(rf"^{_ACT}(?:고유|일련|식별)?(?:번호|아이디|ID|순번|식별자|인덱스|시퀀스|코드)(?!명)(?:\(.*\)|비식별화)?$|^{_ACT}(?:아이디|ID)비식별화$|^(?:직원)?사번$|익명번호|^사용자순번$", re.I)
+# 한 사람이 한 일의 날짜나 결과
+ACT_DAY = re.compile(r"^(?:대출일자?|반납일자?|대출일시|수료(?:일|일자|여부)|(?:교육(?:과정)?)?(?:이수|수료)일자?|이수(?:일자|여부)|(?:최종)?수료일자|발급수료연도|취득일자?|가입일자?|입상(?:일자|종류)|출석(?:상태|여부)|(?:수강|신청)상태|수강상태코드|희망요일|희망일자|교육희망일자|관심(?:등록연월|도서명)|참여일시|주관식답|\d지망.*|결제수단|환불여부|채용일자|근로시작일자|홍보수신여부|신분확인수단|(?:교육|학습|설문|동영상교육)완료일시|(?:객관식|주관식|설문)응답|태어난연도)(?:\(.*\))?$")
+OWN_ID = re.compile(r"^(?:입과|수강생?|수험|교육생|학습자(?:사용자)?|회원|응답자)(?:고유|일련|식별)?(?:번호|아이디|ID|식별자|인덱스)(?:\(.*\))?$", re.I)   # 이 번호가 있으면 센 값이 있어도 사람
+SURE = re.compile(r"^(?:대출일|반납일|수료여부|이수여부|입상종류|출석상태|주관식답|태어난연도|(?:교육|학습|설문|동영상교육)완료일시)")   # 하나만 있어도 또렷한 것
+# 신청을 받는 때, 문항과 보기, 정원처럼 과정이나 설문지의 목록에 있는 칸. 이름만 보고 붙드는 것은 이 칸이 없을 때다
+LISTING = re.compile(r"(?:신청|접수|수강신청|강좌신청|게시|설문(?:조사)?|운영|시행)(?:시작|종료|마감|기간|요일)|신청방법|문항|보기|설문(?:조사)?(?:제목|지명|명)|설문유형|응답유형|정원|수강료|교육비|교육대상|홈페이지|바로가기|불가|휴[일관]|사용여부")
+VISIT = re.compile(r"브라우저|부라우저|운영체제|단말기")
+STARS = re.compile(r"(?:만족도|메뉴).{0,8}(?:점수|평점)$|^평점$")
+WISH = re.compile(r"(?:희망|신청|관심).{0,6}(?:도서|자료|정보|목록)|(?:도서|자료).{0,3}(?:희망|신청)")
+RECORD = re.compile(r"신청(?!사)|수료|이수(?!과목)|(?<!발)이력(?!서)|관심|후기|설문|만족도|응답|접속|방문|(?<!학자금)대출(?!상품)|수강|응시|출석|출결|가입자|희망|입교(?!기업)|증명서?발급")
+
+
 def norm(c):
     return re.sub(r"_\d+$", "", re.sub(r"[\s\ufeff]+", "", str(c or "")))
 
@@ -119,6 +136,25 @@ def one_grant(cols, rows, m, name):
     return len(rows) >= 50 and any(len({str(r.get(c)) for r in rows}) < len(rows) * 0.1 for c in m)
 
 
+def record(cols, rows, name):
+    """셀 만한 값이 없는 표에서 한 줄이 한 사람의 신청, 수료, 응답, 접속 한 건이면 그 까닭. 아니면 빈 글."""
+    keys = [norm(c).replace("_", "") for c in cols]
+    n = len(rows)
+    ids = [k for c, k in zip(cols, keys) if ACT_ID.search(k) and len({str(r.get(c) or "") for r in rows}) > max(1, n * 0.01)]
+    days = [k for k in keys if ACT_DAY.search(k)]
+    if ids:
+        return "한 사람이 한 일의 번호: " + ", ".join(ids[:3])
+    if sum(bool(VISIT.search(k)) for k in keys) >= 2 and any(re.search(r"접속|방문|접근", k) for k in keys):
+        return "접속 한 건"
+    if any(STARS.search(k) for k in keys) or ("평가점수" in keys and not any(re.search(r"기관|학교|업체|시설|센터", k) for k in keys)):
+        return "만족도 응답 한 건"
+    if days and (len(days) >= 2 or any(SURE.search(k) for k in days) or RECORD.search(name) or re.search("자격증|대회", name)):
+        return "한 사람이 한 일의 날짜나 결과: " + ", ".join(days[:3])
+    if WISH.search(name) and any(re.search(r"도서명|서명|책제목|제목", k) for k in keys) and any(re.search(r"저자|작가|지은이", k) for k in keys):
+        return "희망하거나 신청한 책 한 건"
+    return ""
+
+
 def look(cols, rows, name="", people=None):
     """(줄 하나가 무엇인지, 까닭). people 은 (칸, 자료 이름) 을 받아 사람 표인지 답하는 앞선 규칙(clean.people_table)."""
     rows = rows[:LOOK]
@@ -133,6 +169,14 @@ def look(cols, rows, name="", people=None):
     asked = [k for k in keys if QUESTION.search(k)]
     if len(asked) >= 5 and len(asked) >= len(keys) * 0.3 and len(rows) > 1 or (SURVEY.search(name) and len(asked) >= 5):
         return PERSON, f"응답 한 건({len(asked)}개 문항)"
+    firm = [c for c in m if not WEAK.search(norm(c))]
+    own = [norm(c) for c in cols if OWN_ID.search(norm(c).replace("_", ""))]
+    if own and len(rows) > 1 and any(len({str(r.get(c) or "") for r in rows}) > 2 for c in cols if norm(c) in own):   # 센 값이 있어도 수강 한 건의 진도와 횟수다
+        return PERSON, "한 사람의 번호: " + ", ".join(own[:3])
+    if not firm and rows:
+        why = record(cols, rows, name)
+        if why:
+            return PERSON, why
     if not m:
         strong = [k for k in t if k not in ("일자리",)]
         if len(t) >= 2:
@@ -141,6 +185,8 @@ def look(cols, rows, name="", people=None):
             return PERSON, "자료 이름이 사람마다 한 줄"
         if strong:
             return UNKNOWN, "사람 칸이 있고 세는 칸이 없음: " + t[strong[0]]
+    if not firm and rows and RECORD.search(name) and not any(LISTING.search(k.replace("_", "")) for k in keys):   # 사람이 표를 한 번 보고 적어야 올라간다
+        return UNKNOWN, "자료 이름이 신청, 수료, 이력, 관심, 후기, 설문 같은 기록인데 센 값이 없음"
     if one_grant(cols, rows, m, name):
         return PERSON, "장학금 한 건: " + ", ".join(map(str, m[:2]))
     if m:

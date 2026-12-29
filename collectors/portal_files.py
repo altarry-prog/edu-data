@@ -1,7 +1,7 @@
 """공공데이터포털 교육 파일데이터와 표준데이터를 모두 받는다(키 없음).
 
 - 목록: catalog/edu_catalog.csv (collectors/catalog.py). 문화 쪽에 이미 있는 자료와 오픈API 는 뺀다. 부천, 경기, 교육 기관, 그 밖 순서.
-- 결과: data/portal/<번호>/ 에 정리본(<순서>.csv.gz), 시군구별 줄 수(by_sigungu.csv, 두 곳 이상일 때), meta.json
+- 결과: data/portal/<번호>/ 에 정리본(<순서>.csv.gz), 시군구별 줄 수(by_sigungu.csv, 올린 표만, 두 곳 이상일 때), meta.json
 - 정리: 연락처, 좌표, 사람 이름 칸을 빼고 학생 수 10명 미만을 가린다(clean.py). 원본 파일은 저장하지 않는다(원천에서 다시 받을 수 있음).
 - 올리기 전에 표마다 줄 하나가 무엇인지 본다(unit.py). 사람이거나 무엇인지 모르면 올리지 않는다.
 - 이용조건이 변경금지(3, 4유형)이거나 비어 있으면 정리본을 올리지 않고 원천 주소만 적는다.
@@ -99,6 +99,15 @@ def write_csv(path, rows, cols, gz=False):
             f.write(b)
 
 
+def areas(path, area, day):
+    """시군구별 줄 수. 올린 표의 줄만 센다(내린 표의 줄 수는 사람 수라 작은 값이 드러난다). 두 곳이 안 되면 파일을 두지 않는다."""
+    area = {k: v for k, v in area.items() if k != ("", "")}
+    if len(area) > 1:
+        write_csv(path, [{"시도": a, "시군구": s, "항목": "줄 수", "값": v, "기준일": day} for (a, s), v in sorted(area.items())], ["시도", "시군구", "항목", "값", "기준일"])
+    elif os.path.exists(path):
+        os.remove(path)
+
+
 def had_table(final):
     """앞 판에 올린 표가 있는가."""
     try:
@@ -161,13 +170,13 @@ def one(c, out, http, today, put=release.put):
     os.makedirs(tmp)
     lines, hid, parts, area = 0, 0, [], collections.Counter()
     for i, (name, rows) in enumerate(got, 1):
-        area.update(clean.region(r) for r in rows)
         good, gone, n, why = clean.clean(rows, c["pk"], c["자료"])
         kind, why = unit.gate(c["pk"], i, good, gone, c["자료"], why)
         part = {"표": name, "건수": len(rows), "줄 하나": kind, "뺀 칸": gone, "가린 칸": n}
         if why:
             part["정리본"] = "올리지 않음: " + why
         else:
+            area.update(clean.region(r) for r in rows)
             cols = list(dict.fromkeys(k for r in good for k in r))
             p = os.path.join(tmp, f"{i}.csv.gz")
             write_csv(p, good, cols, gz=True)
@@ -182,10 +191,7 @@ def one(c, out, http, today, put=release.put):
         hid += n
         parts.append(part)
     if got:
-        area.pop(("", ""), None)
-        if len(area) > 1:
-            write_csv(os.path.join(tmp, "by_sigungu.csv"), [{"시도": a, "시군구": s, "항목": "줄 수", "값": v, "기준일": c["수정일"]} for (a, s), v in sorted(area.items())],
-                      ["시도", "시군구", "항목", "값", "기준일"])
+        areas(os.path.join(tmp, "by_sigungu.csv"), area, c["수정일"])
         kept = [p for p in parts if "파일" in p]
         st.update({"상태": "일부" if total and lines < total else "성공" if len(kept) == len(parts) else "정리본 일부만" if kept else "정리본 없음",
                    "건수": lines, "가린 칸": hid, "크기": size, "비고": next((p["정리본"] for p in parts if "정리본" in p), "")})
