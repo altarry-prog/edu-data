@@ -970,6 +970,16 @@ class ManyHeads(unittest.TestCase):
         self.assertEqual((len(r), list(r[0])), (2, ["학교명", "편성학급수 > 계", "편성학급수 > 특수", "학생수 > 일반학급 > 1학년", "학생수 > 일반학급 > 2학년", "학생수 > 특수학급"]))
         self.assertEqual(clean.mask_small(r)[0][0]["학생수 > 특수학급"], "<10")
 
+    def test_head_between_two_heads(self):
+        """고른 제목 줄의 위에도 아래에도 제목이 있는 꼴(인천 유치원 표)."""
+        t = [["구", "유치원명", "유치원 현황", "", "", "", ""], ["", "", "학급수", "원아수", "일반학급 원아수", "", ""], ["", "", "", "", "3세", "4세", "계"], ["미추홀구", "가유치원", "2", "36", "4", "30", "34"], ["미추홀구", "나유치원", "1", "30", "10", "20", "30"]]
+        r = tables.to_dicts(t)
+        self.assertEqual((len(r), r[0]["유치원 현황 > 일반학급 원아수 > 3세"], r[0]["구"]), (2, "4", "미추홀구"))
+        self.assertEqual(clean.mask_small(r)[0][0]["유치원 현황 > 일반학급 원아수 > 3세"], "<10")
+        half = [dict(zip(["구", "유치원명", "현황 > 학급수", "현황 > 원아수", "현황 > 일반학급 원아수", "칸6", "칸7"], x)) for x in t[2:]]   # 아래 제목을 잃은 채 올린 표
+        self.assertEqual(tables.rehead(half)[0]["현황 > 일반학급 원아수 > 4세"], "30")
+        self.assertEqual(tables.rehead(r), r)
+
     def test_rehead_published_table(self):
         c = ["시도", "지역", "학교명", "학생수", "칸5"]
         rows = [dict(zip(c, v)) for v in (["", "", "", "1학년", "2학년"], ["경기", "부천시", "가초", "30", "5"], ["경기", "부천시", "나초", "30", "15"])]
@@ -988,6 +998,44 @@ class ManyHeads(unittest.TestCase):
         rows = [{"경기": "경기", "김포제일고등학교": "나고등학교", "36": "1", "1192": "5", "610": "2"}]
         self.assertIn("머리글", clean.clean(rows, "1", "학급 학생")[3])
         self.assertFalse(clean.lost_head(["구분", "일반고등학교", "2024", "2025", "2026"]))
+
+
+class KidCols(unittest.TestCase):
+    """칸 이름에 '학생' 이 없는 학생 수(2026-12-29 검증)."""
+    def test_seats(self):
+        f = lambda r, name="": clean.mask_small([r], name)[0][0]  # noqa: E731
+        for c in ("신청인원", "참가인원", "여행 참가 인원", "재실인원", "인원", "현원수", "인원수"):
+            self.assertEqual(f({"학교명": "가초", c: "6"})[c], "<10", c)
+        self.assertEqual(f({"어린이집명": "가", "현원": "7", "보육교직원수": "5", "정원수": "9"}), {"어린이집명": "가", "현원": "<10", "보육교직원수": "5", "정원수": "9"})
+        self.assertEqual(f({"강좌명": "가", "교육 장소": "나", "인원": "5"})["인원"], "5")
+        self.assertEqual(f({"학교명": "가", "관리인원": "3", "수용인원": "4", "총사용가능인원": "5"}), {"학교명": "가", "관리인원": "3", "수용인원": "4", "총사용가능인원": "5"})
+        self.assertEqual(f({"학교명": "가", "수용 학생 수": "3", "학생 수용률": "9"}), {"학교명": "가", "수용 학생 수": "<10", "학생 수용률": "9"})
+
+    RULE = {"칸": ["가", "나", "계"], "묶음": [["가", "나", "계"]], "세로": {"열쇠": ["학교"], "나눔": "학년"}, "함께": ["율"]}
+
+    def rows(self, *v):
+        return [dict(zip(["학교", "학년", "가", "나", "계", "율"], ["갑", *x])) for x in v]
+
+    def test_listed_table(self):
+        got, n = clean.mask_listed(self.rows(["전체", "60", "45", "105", "50"], ["1학년", "5", "20", "25", "50"], ["2학년", "25", "12", "37", "50"], ["3학년", "30", "13", "43", "50"]), self.RULE)
+        g = [[r[c] in ("<10", "가림") for c in ("가", "나", "계")] for r in got]
+        self.assertEqual(g[1:3], [[True, True, True], [True, True, False]])   # 1학년만 가리면 2학년의 덧셈으로 5가 되짚힌다
+        self.assertEqual((n, got[1]["가"], got[1]["율"]), (sum(map(sum, g)), "<10", "가림"))
+
+    def test_all_ones(self):
+        got = clean.mask_listed(self.rows(["1학년", "1", "1", "2", ""]), {"칸": ["가", "나", "계"], "묶음": [["가", "나", "계"]]})[0][0]
+        self.assertEqual(got["계"], "<10")
+        r = [{"가": "1", "나": "1", "다": "30", "라": "40", "계": "72"}]
+        got = clean.mask_listed(r, {"칸": list(r[0]), "묶음": [list(r[0])]})[0][0]
+        self.assertEqual(got["다"], "가림")   # 남은 둘의 합이 2 면 둘 다 1 이다
+
+    def test_catalog(self):
+        for pk, r in clean.listed().items():
+            self.assertTrue(pk.isdigit() and r["까닭"] and r["칸"], pk)
+            for g in r.get("묶음", []):
+                self.assertLessEqual(set(g), set(r["칸"]), pk)
+        got, _, n, _ = clean.clean([{"대학교": "가대", "학사": "3", "석사": "20"}], "15070981", "입학 지원자")
+        self.assertEqual((got[0]["학사"], n), ("<10", 1))
 
 
 class WorldUnit(unittest.TestCase):

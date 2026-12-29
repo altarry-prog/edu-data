@@ -3,6 +3,7 @@
 - 칸 이름 규칙은 gov-lib-data culture_api 와 personal.py 를 따른다. 좌표는 시설 종류와 관계없이 늘 뺀다(edu-data 규칙).
 - 학생 수 칸의 1~9 는 '<10' 으로 바꾼다. 같은 줄이나 합계 줄에서 빼기로 알아낼 수 있으면 그다음으로 작은 칸도 '가림' 으로 바꾼다.
 """
+import json
 import os
 import re
 import sys
@@ -45,11 +46,14 @@ _KID = r"학생|원아|유아|아동|재학|재적|입학|졸업|진학|취학|�
 SURE = re.compile(rf"(?:{_KID}).*(?:수|인원|명|자|생|아|계|남|여)(?:\(.*\))?$|^(?:{_KID})")
 GENERIC = re.compile(r"^(?:남|여|남자|여자|계|합계|총계|소계|전체|인원|인원수|총인원|명수|현원|지원건수|정원[내외]_?변동)(?:\(명\))?$|^(?:만\s*)?\d\s*(?:학년|세)|"
                      r"_(?:남|여|계)$|(?:학생|장애)$|(?:참여|현재|재실)\s*인원(?:\s*계)?$")
-NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|(?<!지원)건수|개소|면적|금액|비용|단가|예산|비율|율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원(?![내외]_?변동)|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|수용")
+NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|(?<!지원)건수|개소|면적|금액|비용|단가|예산|비율|율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원(?![내외]_?변동)|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|수용(?!\s*(?:학생|원아|유아|아동))")
 CTX = re.compile(rf"{_KID}|학년|학급|대학\(원\)생|장학[금생]|장학사업")
 AID = re.compile(r"(?:대출|수혜|누적관리)인원수?(?:\(명\))?$|지원인원\(건수\)$|^(?:멘티|선발자)\s*수$")   # 장학금과 학자금 대출을 받은 학생 수. 입시의 지원 인원은 아니다
 VALUE = re.compile(r"^(?:값|수|수치|수치값|데이터|데이터값|통계값|인원|인원수|명|data|value)(?:\(명\))?$", re.I)
 KID_ITEM = re.compile(r"(?:학생|원아|유아|아동|재학생|졸업|입학|학업중단).*(?:수|인원|자|생)|^(?:학생|원아)$")
+# 학교나 어린이집마다 한 줄인 표의 '신청인원', '참가인원', '현원수' 는 아이들 수다(2026-12-29 검증)
+SEAT = re.compile(r"^(?:.*\s)?(?:신청|참가|참여|재실|이용)\s*인원(?:\s*수)?(?:\(명\))?$|^현원\s*수?(?:\(명\))?$|^인원\s*수?(?:\(명\))?$")
+INST = re.compile(r"학교\s*명?$|^(?:유치원|어린이집)\s*명?$")
 TOTAL = re.compile(r"^\s*(?:합\s*계|총\s*계|소\s*계|계|전\s*체)\s*$")
 
 
@@ -216,6 +220,7 @@ def _deep(c):
 
 def count_cols(cols, name=""):
     ctx = CTX.search(name) or any(CTX.search(str(c)) for c in cols)
+    inst = any(INST.search(str(c).strip()) for c in cols)
     out = []
     for c in cols:
         if LEVEL in str(c):
@@ -223,7 +228,7 @@ def count_cols(cols, name=""):
                 out.append(c)
             continue
         k = re.sub(r"_\d+$", "", re.sub(r"\s+", "", str(c)))   # 같은 이름이 되풀이되면 뒤에 _2 가 붙는다
-        if ctx and AID.search(k) or not NOT.search(str(c)) and (SURE.search(k) or (ctx and GENERIC.search(k))):
+        if ctx and AID.search(k) or inst and SEAT.search(str(c).strip()) and not NOT.search(str(c)) or not NOT.search(str(c)) and (SURE.search(k) or (ctx and GENERIC.search(k))):
             out.append(c)
     return out
 
@@ -322,6 +327,84 @@ def mask_small(rows, name=""):
     return rows, n
 
 
+def listed():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "catalog", "kid_cols.json")
+    with open(path, encoding="utf-8") as f:
+        return {k: v for k, v in json.load(f).items() if isinstance(v, dict)}
+
+
+def pinned(sets, span):
+    """덧셈 묶음들로 가린 칸의 범위를 좁혀, 1~9 가운데 한 값으로 정해지는 칸을 찾는다. (그런 칸들, 값이 정해진 모든 칸들). sets 는 [칸 열쇠들(마지막이 합계)], span 은 {칸 열쇠: (작아도, 커도)}."""
+    span, more = dict(span), True
+    while more:
+        more = False
+        for g in sets:
+            *part, t = g
+            lo, hi = sum(span[k][0] for k in part), sum(span[k][1] for k in part)
+            if lo > span[t][1] or hi < span[t][0]:   # 원천의 덧셈이 안 맞는 줄
+                continue
+            new = {t: (max(span[t][0], lo), min(span[t][1], hi))}
+            for k in part:
+                a, b = span[k]
+                new[k] = (max(a, new[t][0] - (hi - b)), min(b, new[t][1] - (lo - a)))
+            for k, (a, b) in new.items():
+                if a <= b and (a, b) != span[k]:
+                    span[k], more = (a, b), True
+    fixed = {k for k, (a, b) in span.items() if a == b}
+    return {k for k in fixed if 0 < span[k][0] < 10}, fixed
+
+
+def mask_listed(rows, rule):
+    """catalog/kid_cols.json 에 적은 표를 가린다. (줄들, 가린 칸 수). 가로 묶음과 세로 묶음에서 가린 칸이 되짚어지지 않을 때까지 되풀이한다."""
+    rows = [dict(r) for r in rows]
+    cols = [c for c in rule["칸"] if any(c in r for r in rows)]
+    was = [{c: number(r.get(c)) for c in cols} for r in rows]
+    n = sum(r.get(c) in (LOW, HID) for r in rows for c in cols)
+    for r, w in zip(rows, was):
+        for c in cols:
+            if 0 < (w[c] or 0) < 10:
+                r[c] = LOW
+    sets = [[(i, c) for c in g if c in cols] for g in rule.get("묶음", []) for i in range(len(rows))]
+    if "세로" in rule:
+        by = {}
+        for i, r in enumerate(rows):
+            by.setdefault(tuple(r.get(k) for k in rule["세로"]["열쇠"]), []).append(i)
+        for g in by.values():
+            g.sort(key=lambda i: bool(TOTAL.match(str(rows[i].get(rule["세로"]["나눔"]) or ""))))   # 합계 줄이 맨 뒤
+            if len(g) > 2 and TOTAL.match(str(rows[g[-1]].get(rule["세로"]["나눔"]) or "")):
+                sets += [[(i, c) for i in g] for c in cols]
+    has = {}
+    for g in sets:
+        for k in g:
+            has.setdefault(k, []).append(g)
+    more = True
+    while more:
+        more, span = False, {}
+        for i, r in enumerate(rows):
+            for c in cols:
+                v = number(r.get(c)) or 0
+                span[i, c] = (1, 9) if r.get(c) == LOW else (1, 10 ** 9) if r.get(c) == HID else (v, v)
+        hid = {k for k, (a, b) in span.items() if a != b}
+        low, fixed = pinned(sets, span)
+        for k in sorted(low & hid):
+            at, seen = {k}, {k}
+            while at:   # 그 칸이 든 묶음부터, 보이는 칸이 없으면 되짚히는 이웃 칸의 묶음으로
+                near = {x for y in at for g in has.get(y, []) for x in g} - seen
+                left = [(span[x][0], x) for x in near if x not in hid and span[x][0]]
+                if left:
+                    i, c = min(left)[1]
+                    rows[i][c], more = HID, True
+                    break
+                seen |= near
+                at = near & hid & fixed
+    for r in rows:
+        if any(r.get(c) in (LOW, HID) for c in cols):
+            for c in rule.get("함께", []):
+                if r.get(c):
+                    r[c] = HID
+    return rows, sum(r.get(c) in (LOW, HID) for r in rows for c in cols) - n
+
+
 RAW = re.compile(r"raw\s*data|원\s*자료|원시\s*(?:자료|데이터)|마이크로\s*데이터|표본\s*조사", re.I)
 HISTORY = re.compile(r"한국사(?!학|회)|국사편찬|독립운동|역사")
 _COUNT = re.compile(r"(?:학생|인원|응답자|검사|교원|직원|대상자|명)\s*수|인원|합계|비율|평균")
@@ -398,7 +481,8 @@ def clean(rows, pk, name=""):
     hide = hidden_people(out)
     if hide:
         gone, out = gone + hide, [{k: v for k, v in r.items() if k not in hide} for r in out]
-    out, n = mask_small(out, name)
+    rule = listed().get(str(pk))
+    out, n = mask_listed(out, rule) if rule else mask_small(out, name)
     return out, [c for c in cols if c not in keep or c in gone], n, ""
 
 

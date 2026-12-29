@@ -105,16 +105,16 @@ def to_dicts(t):
         names = stack(above)
         if sum(map(bool, names)) >= fill[h] * 0.8:   # 값이 든 칸의 이름이 거의 다 위에 있을 때만
             head, body = names, h
-    elif above and covers(above, t[h]):   # 마지막 제목 줄만 골라 윗줄의 '학생수' 를 잃는 꼴
-        head = stack(above + [t[h]])
-    elif not data_like(t[h]):   # 첫 줄이 다 찬 것처럼 보여도 '학생변동' 아래에 '전출', '전입' 이 한 줄 더 있는 꼴
-        heads = [t[h]]
-        for k in range(h + 1, min(h + 6, len(t) - 1)):
+    elif not data_like(t[h]):
+        heads = above + [t[h]] if above and covers(above, t[h]) else [t[h]]   # 마지막 제목 줄만 골라 윗줄의 '학생수' 를 잃는 꼴
+        low = 0
+        for k in range(h + 1, min(h + 6, len(t) - 1)):   # 첫 줄이 다 찬 것처럼 보여도 '학생변동' 아래에 '전출', '전입' 이 한 줄 더 있는 꼴
             if not any(str(c).strip() for c in t[k]):
                 continue
-            if not under(t[h], t[k], len(heads) > 1):
+            if not under(t[h], t[k], low > 0):
                 break
             heads.append(t[k])
+            low += 1
             body = k + 1
         if len(heads) > 1:
             head = stack(heads)
@@ -133,7 +133,7 @@ def rehead(rows):
     cols = list(rows[0])
     top = ["" if re.fullmatch(r"칸\d+", c) else re.sub(r"_\d+$", "", c) for c in cols]
     new = to_dicts([top] + [[r.get(c) or "" for c in cols] for r in rows])
-    return new if new and any(" > " in c for c in new[0]) and not any(" > " in c for c in cols) else rows
+    return new if new and len(new) < len(rows) and any(" > " in c for c in set(new[0]) - set(cols)) else rows
 
 
 def unquote(t):
