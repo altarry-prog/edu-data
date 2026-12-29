@@ -31,19 +31,21 @@ import unit as row_unit  # noqa: E402
 from spans import CODE, YEAR, coded, flat, year_cols, year_values, years  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-PUBLIC = ("gov-lib-data", "culture-standard", "culture-files")   # 비공개 저장소의 자료는 이 공개 색인에 올리지 않는다
+LISTED = ("gov-lib-data", "culture-standard", "culture-files")   # 색인에 올리는 문화 쪽 저장소. 정책연구 원문 같은 처음부터 비공개인 저장소는 올리지 않는다
+# 공공데이터포털의 공개 자료를 담지만 저장소는 비공개로 바뀐 곳(2026-12-29 읽음). 원천 주소로는 누구나 볼 수 있어 줄은 남기고, 정리층이 읽지 않게 '예' 로 두지 않는다. 다시 공개되면 여기서 뺀다
+SHUT_REPOS = ("culture-standard", "culture-files")
 # 이름에 교육 낱말이 없지만 교육 일에 바탕이 되는 문화 쪽 자료
 BASE = {"data/population": "바탕(인구)", "data/ordinance": "제도와 연구", "data/council_minutes": "제도와 연구", "data/lofin": "교육 재정", "data/kosis": "평생교육",
         "data/schoollib": "독서와 학교도서관", "data/schoollib-teachers": "독서와 학교도서관", "data/closed-school": "학교 기본",
         "data/facility-open": "학교 기본", "data/school-location": "학교 기본", "data/lifelong-facility": "평생교육", "data/lifelong-lecture": "평생교육"}
-COLS = ["이름", "기관", "갈래", "원천", "저장소", "폴더", "상태", "수집일", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "시군구를 아는 줄", "이용조건", "공개 가능 여부", "같은 자료", "두 번 세는 줄"]
+COLS = ["이름", "기관", "갈래", "원천", "저장소", "저장소 공개", "폴더", "상태", "수집일", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "시군구를 아는 줄", "이용조건", "공개 가능 여부", "같은 자료", "두 번 세는 줄"]
 MUST = ["원천", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "이용조건", "공개 가능 여부"]
 ONE_TIME, NO_PLACE, UNREAD = "한 시점(연도 칸 없음)", "지역 칸 없음", "안 올린 표라 안 읽음"
 EMPTY, NO_TABLE, NOT_READ = "빈 표", "표로 안 풀림", "안 읽음"
 
 SCHOOL = re.compile(r"^(?:(?:초등|중|고등)?학교(?:명|이름|코드|명칭|ID)?|유치원(?:명|코드)?|정보공시학교코드|표준학교코드|폐교명|SCHOOL_(?:ID|NM)|SCHUL_(?:CODE|NM))$", re.I)
 UNITS = [("읍면동", re.compile(r"^(?:읍면동(?:명|코드)?|행정동(?:명|코드)?|법정동(?:명|코드)?)$")),
-         ("시설", re.compile(r"^(?:학원(?:명|주소)|교습소(?:명|주소)|(?:교육|운영)?기관(?:명|주소)|시설(?:명|주소)|도서관명|.*(?:도로명|지번)주소|주소\d?|소재지(?:주소)?|상세주소)$")),
+         ("시설", re.compile(r"^(?:학원(?:명|주소)|교습소(?:명|주소)|(?:교육|운영|공시|사용|관리)?기관(?:명|주소)|(?:교육)?시설(?:명칭?|주소)|(?:전수|평생학습|문해교육|양성|운영교육)기관명|교육기관|도서관(?:명|명국문|이름)|센터명|(?:단체|대표|운영|교육|교육장)주소|(?:EDC_)?(?:RDNMADR|LNMADR)|.*(?:도로명|지번)주소|(?:시설|소재지)?주소\d?(?:\((?:도로명|지번|도로명주소|국외)\))?|소재지|상세주소)$")),
          ("시군구", re.compile(r"^(?:시군구(?:명|코드)?|SGG_(?:CD|NM)|자치구(?:명)?)$", re.I)),
          ("교육지원청", re.compile(r"^(?:교육지원청(?:명|코드)?|지역교육(?:지원)?청(?:명)?|관할교육(?:지원)?청(?:명)?)$")),
          ("시도", re.compile(r"^(?:시도(?:명|코드)?|시도교육청(?:명|코드)?|교육청(?:명)?|광역시도)$"))]
@@ -86,6 +88,11 @@ def can_open(lic, state="", closed=False):
     return "미확인"
 
 
+def small_counts(tables):
+    """올리지 않은 표 가운데 사람 한 줄이 아니라 작은 학생 수를 못 가려 내린 것이 있나. 표마다 적힌 까닭으로 본다."""
+    return any(not t.get("파일") and re.search(r"학생 ?수 ?1~9", str(t.get("정리본") or "")) for t in tables)
+
+
 def unit(cols, rows, subject, places):
     """표의 칸 이름으로 이을 수 있는 가장 작은 지역 단위를 정하고, 없으면 앞쪽 칸의 값이 지역 이름인지 본다."""
     names = [flat(c) for c in cols]
@@ -94,6 +101,11 @@ def unit(cols, rows, subject, places):
     for u, p in UNITS:
         if any(p.match(n) for n in names):
             return u
+    for c in cols:   # '위치', '모임장소' 는 값이 거의 주소일 때만 이을 수 있다('다목적실', '홈 > 공지사항' 은 아니다)
+        v = [str(r.get(c) or "").strip() for r in rows] if re.search(r"(?:위치|장소)$", flat(c)) else []
+        v = [x for x in v if x]
+        if len(v) > 1 and sum(bool(re.search(r"[시군구읍면]\s+\S+(?:로|길|동|리)\s*\d", x)) for x in v) * 2 > len(v):
+            return "시설"
     for c in cols[:6]:
         v = [str(r.get(c) or "").strip() for r in rows]
         v = [x for x in v if x and x not in ("합계", "계", "총계", "소계")]
@@ -133,6 +145,7 @@ def one_row(name, rows, pk="", i=0, noted=""):
 
 COURSE = re.compile(r"(?:강좌|강의|과정|교육|프로그램|행사|과목|연수|체험|훈련|차수|일정|수강상세)(?:명|이름|제목)$|(?:교육과정|교육프로그램|강좌|프로그램)$|^LCTRE_NM$")
 WHEN = re.compile(r"시작|개강|종강|기간|일시|교육일|강의일|차수|기수|회차|정원|모집|접수|^EDC_START_DAY$")
+CLUB = re.compile(r"^(?:학습)?동아리(?:명|이름|명칭)$")
 PLACE = re.compile(r"^(?:시설|교육관|기관|수련관|도서관|학교|센터|박물관)명$")
 
 
@@ -143,6 +156,8 @@ def refine(kind, cols, rows=None):
     says = lambda c: not rows or sum(bool(re.search(r"[가-힣A-Za-z]", str(r.get(c) or ""))) for r in rows[:300]) * 2 > len(rows[:300])  # noqa: E731
     course = any(COURSE.search(n) and says(c) for n, c in names.items())
     place = any(PLACE.match(n) for n in names)
+    if kind in ("집계", "과정과 행사") and CLUB.search(next((n for n in names if not row_unit.ID.search(n)), "")) and not any(re.search("수상|대회", n) for n in names):
+        return "기관과 시설"   # 동아리 하나가 한 줄. 회원 수가 있어도 센 표가 아니다
     if kind in ("집계", "기관과 시설") and course and any(WHEN.search(n) for n in names) and (kind == "집계" or "LCTRE_NM" in names) and not PLACE.match(next(iter(names))):
         return "과정과 행사"
     if kind == "과정과 행사" and place and not course and not any(re.search(r"강좌|강의|과정|교육(?!관)|프로그램|행사|수강|과목|연수|체험|시험|자격|훈련|공연|전시|대회|학습|동아리|축제|캠프", n) for n in names):
@@ -212,7 +227,7 @@ def portal_row(job):
             both += twice(rows) if isinstance(rows, list) else 0
             lost += S.num(t.get("건수")) if rows == [] else 0   # 받은 줄이 있다고 적혔는데 올라간 표가 비었다
         else:
-            found.append(t.get("줄 하나") or row_unit.PERSON)   # 안 올린 표. '줄 하나' 를 적기 전에 내린 것은 모두 사람 단위라 내렸다
+            found.append(t.get("줄 하나") or ("집계" if small_counts([t]) else row_unit.PERSON))   # 안 올린 표. '줄 하나' 를 적기 전에 내린 것은 모두 사람 단위라 내렸다
     u, y, c = look(tabs, m["자료"], places)
     state = m["상태"] if not held else "정리본 일부만" if tabs else "정리본 없음"
     closed = state in ("정리본 없음", "정리본 일부만")
@@ -220,7 +235,7 @@ def portal_row(job):
         y = UNREAD
     can = can_open(m["이용조건"], state)
     if closed and row_unit.PERSON not in found:
-        can = "아니오(줄 하나가 무엇인지 모름)"
+        can = "아니오(줄 하나가 무엇인지 모름)" if row_unit.UNKNOWN in found else "아니오(작은 학생 수를 못 가림)"
     return {"이름": m["자료"], "기관": m["제공기관"], "갈래": m["갈래"], "원천": m["원천"], "저장소": "edu-data", "폴더": "data/portal/" + m["번호"],
                 "상태": state, "수집일": m["수집일"], "기준일": m["기준일"], "건수": S.num(m["건수"]) - lost, "줄 하나": kinds(found), "공간 단위": u or (("사람" if row_unit.PERSON in found else UNREAD) if closed else ""), "연도 범위": y,
                 "코드가 붙은 줄": 0 if closed and c == "" else c, "시군구를 아는 줄": known_rows(d), "이용조건": m["이용조건"], "공개 가능 여부": can, "두 번 세는 줄": both or ""}
@@ -245,13 +260,14 @@ def world_rows(root):
 def culture_rows(repos, places):
     """문화 쪽에 이미 있는 교육 자료. 다시 받지 않고 저장소와 폴더로 가리킨다."""
     rows = [r for r in S.load_json(os.path.join(repos, S.GOV, "catalog", "all_index.json")).get("자료", [])
-            if r["저장소"] in PUBLIC and (S.is_edu(r["자료"]) or r["폴더"] in BASE) and not str(r["상태"]).startswith("실패")]
+            if r["저장소"] in LISTED and (S.is_edu(r["자료"]) or r["폴더"] in BASE) and not str(r["상태"]).startswith("실패")]
     return spread(culture_row, [(r, repos, places) for r in rows])
 
 
 def culture_seen(folder, path=None):
-    """문화 쪽 자료를 직접 보고 적은 '줄 하나'(catalog/row_unit.json 의 '문화 쪽 본 것'). 없으면 빈칸."""
-    return (S.load_json(path or row_unit.RULES).get("문화 쪽 본 것") or {}).get(folder, "")
+    """문화 쪽 자료를 직접 보고 적은 '줄 하나'(catalog/row_unit.json 의 '문화 쪽 본 것'). 없으면 이 저장소의 같은 포털 자료를 보고 적은 것. 그것도 없으면 빈칸."""
+    d, pk = S.load_json(path or row_unit.RULES), re.fullmatch(r"data/(\d+)", folder)
+    return (d.get("문화 쪽 본 것") or {}).get(folder, "") or (pk and (d.get("본 것") or {}).get(pk.group(1))) or ""
 
 
 def culture_row(job):
@@ -293,6 +309,8 @@ def culture_row(job):
         old = UNREAD
     if not f:
         y = y or UNREAD
+    if f and old == "시설" and u == NO_PLACE and r["폴더"] not in BASE:   # 문화 쪽 색인은 '위치', '교육장소', '바로가기 주소' 칸도 시설로 본다. 표를 읽었으면 이 저장소와 같은 규칙을 따른다
+        old = NO_PLACE
     can = can_open(lic, closed=bool(r["비공개로 옮김"]))
     if can.startswith("예") and kind in (row_unit.PERSON, row_unit.UNKNOWN, ""):   # 정리층이 사람 단위 자료를 읽지 않게. 못 가린 것과 못 읽은 것도 '예' 로 두지 않는다
         can = "아니오(사람 단위 자료)" if kind == row_unit.PERSON else "미확인(줄 하나가 무엇인지 모름)" if kind else "미확인(표를 안 읽음)"
@@ -323,6 +341,16 @@ def copies(index, notes):
             r["같은 자료"] = " · ".join(f"{x['저장소']} {x['폴더']}" for x in rs if x["저장소"] != r["저장소"])
             if shut and r not in shut and r["공개 가능 여부"].startswith("예") and r["폴더"] not in seen and r["줄 하나"] != "합성 자료":
                 r["공개 가능 여부"] = "아니오(같은 자료가 사람 단위)" if any("사람" in x["공개 가능 여부"] for x in shut) else "미확인(같은 자료의 줄 하나를 모름)"
+    return index
+
+
+def shut_repos(index):
+    """저장소가 비공개인 자료는 원천 조건이 '예' 여도 '예' 로 두지 않는다. 다른 판정(사람 단위 등)은 그대로. copies 뒤에 부른다."""
+    for r in index:
+        shut = r["저장소"] in SHUT_REPOS
+        r["저장소 공개"] = "비공개" if shut else "공개"
+        if shut and r["공개 가능 여부"].startswith("예"):
+            r["공개 가능 여부"] = "안에서만(저장소 비공개, 원천 조건은 %s)" % r["공개 가능 여부"]
     return index
 
 
@@ -569,7 +597,7 @@ def build(root, repos, private="", today=None, log=print):
     BLOTTED.clear()
     old = S.load_csv(os.path.join(cat, "index.csv"))
     index = portal_rows(root, places) + world_rows(root) + culture_rows(repos, places)
-    copies(index, S.load_json(row_unit.RULES))
+    shut_repos(copies(index, S.load_json(row_unit.RULES)))
     cmp_ = compare(root, index)
     schools = school_region(read(os.path.join(repos, S.STD, "data", "school-location", "latest.csv.gz")), codes)
     meal = [r for f in sorted(glob.glob(os.path.join(root, "data", "portal", "15048978", "[0-9]*.csv.gz"))) for r in read(f)]
@@ -587,7 +615,7 @@ def build(root, repos, private="", today=None, log=print):
     write(os.path.join(cat, "office_region.csv"), offices)
     count = lambda rows, k: dict(collections.Counter(r[k] for r in rows).most_common())  # noqa: E731
     meta = {"자료": "교육 자료 색인과 학교·행정구역 코드표", "만든 날": today, "만든 것": "tools/build_catalog.py",
-            "색인": {"건수": len(index), "저장소별": count(index, "저장소"), "갈래별": count(index, "갈래"), "줄 하나별": count(index, "줄 하나"), "공간 단위별": count(index, "공간 단위"), "공개 가능 여부별": count(index, "공개 가능 여부"),
+            "색인": {"건수": len(index), "저장소별": count(index, "저장소"), "저장소 공개별": count(index, "저장소 공개"), "갈래별": count(index, "갈래"), "줄 하나별": count(index, "줄 하나"), "공간 단위별": count(index, "공간 단위"), "공개 가능 여부별": count(index, "공개 가능 여부"),
                    "빈칸": {c: sum(r[c] in ("", None) for r in index) for c in MUST}, "미확인": {c: sum(str(r[c]).startswith("미확인") for r in index) for c in MUST}},
             "옛 이름과 새 이름의 같은 줄이 함께 있는 자료": {r["저장소"] + " " + r["폴더"]: r["두 번 세는 줄"] for r in index if r["두 번 세는 줄"]},
             "두 저장소에 다 있는 자료": sum(r["저장소"] == "edu-data" and r["같은 자료"] != "" for r in index),
