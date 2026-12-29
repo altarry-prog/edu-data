@@ -118,6 +118,8 @@ def to_dicts(t):
             body = k + 1
         if len(heads) > 1:
             head = stack(heads)
+    if sum(1 for c in head if str(c).strip()) == 1:   # 표 이름 줄이 뽑혔으면 아래 줄의 칸을 버리지 않는다
+        head = list(head) + [""] * (max(map(len, t)) - len(head))
     cols, seen = [], {}
     for j, c in enumerate(head):
         c = re.sub(r"\s+", " ", str(c)).strip().lstrip("\ufeff") or f"칸{j + 1}"
@@ -182,7 +184,7 @@ def read(b, ext=""):
     if sum(i.file_size for i in z.infolist()) > MAX_UNZIP:
         return [], "압축을 풀면 너무 큼"
     if "xl/workbook.xml" in z.namelist():
-        got = [(n, to_dicts(t)) for n, t in _xlsx(z)]
+        got = [(n, rehead(to_dicts(t))) for n, t in _xlsx(z)]   # 제목 위에 안내 글과 빈 줄이 길면 한 번으로는 제목을 못 찾는다
     else:
         got = []
         for i in z.infolist():
