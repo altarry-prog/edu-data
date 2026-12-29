@@ -76,6 +76,32 @@ class Rules(unittest.TestCase):
             self.assertEqual(K.refine(kind, cols), want, cols)
         self.assertEqual(K.refine("집계", ["프로그램", "기간"], [{"프로그램": "12", "기간": "3"}] * 3), "집계")   # 이름 칸처럼 보여도 값이 숫자면 센 값이다
 
+    def test_club(self):
+        """동아리 하나가 한 줄이면 회원 수가 있어도 집계가 아니다. 수상 한 건은 그대로."""
+        self.assertEqual([K.refine(k, c) for k, c in (("집계", ["연번", "동아리명", "회원수"]), ("과정과 행사", ["동아리명", "모임장소"]), ("과정과 행사", ["동아리명", "대회내용"]), ("집계", ["학교명", "동아리명", "인원"]), ("사람", ["동아리명"]))],
+                         ["기관과 시설", "기관과 시설", "과정과 행사", "집계", "사람"])
+
+    def test_place(self):
+        """'위치', '장소' 는 값이 주소일 때만 시설. 누리집 주소와 메뉴 위치는 지역이 아니다."""
+        for col, v, want in [("위치", "대구광역시 수성구 교학로 3", "시설"), ("위치", "홈 > 공지사항", K.NO_PLACE), ("교육장소", "다목적실", K.NO_PLACE), ("바로가기 주소(URL)", "x", K.NO_PLACE),
+                             ("시설주소(도로명)", "x", "시설"), ("시설명칭", "x", "시설")]:
+            self.assertEqual(K.unit([col], [{col: v}] * 3, "가", PLACES), want, col)
+
+    def test_shut_repos(self):
+        """비공개로 바뀐 저장소의 자료는 '예' 로 두지 않는다(정리층이 읽지 않게). 다른 판정은 그대로."""
+        rows = K.shut_repos([{"저장소": r, "공개 가능 여부": c} for r, c in (("edu-data", "예"), ("culture-files", "예(비상업만)"), ("culture-files", "아니오(변경금지)"), ("gov-lib-data", "예"))])
+        self.assertEqual([(r["저장소 공개"], r["공개 가능 여부"]) for r in rows],
+                         [("공개", "예"), ("비공개", "안에서만(저장소 비공개, 원천 조건은 예(비상업만))"), ("비공개", "아니오(변경금지)"), ("공개", "예")])
+
+    def test_small_counts(self):
+        """작은 학생 수를 못 가려 내린 표는 '사람 단위' 가 아니다."""
+        with tempfile.TemporaryDirectory() as t:
+            m = {"자료": "가_다문화학생현황", "제공기관": "가", "번호": "7", "갈래": "학교 기본", "원천": "https://a.b", "수집일": "2026-12-23", "기준일": "2026-01-01", "이용조건": "제한 없음", "상태": "정리본 없음", "건수": 5}
+            for why, want in (("올리지 않음: 시군과 나라마다 센 학생 수 1~9 가 남아 있어 내려 둠", ("집계", "아니오(작은 학생 수를 못 가림)")), ("올리지 않음: 사람마다 한 줄인 자료로 보임", ("사람", "아니오(사람 단위 자료)"))):
+                put(t, "7/meta.json", obj={**m, "표": [{"칸": ["가"], "줄 하나": "", "정리본": why}]})
+                r = K.portal_row((os.path.join(t, "7/meta.json"), PLACES))
+                self.assertEqual((r["줄 하나"], r["공개 가능 여부"]), want)
+
     def test_twice(self):
         """이름이 바뀐 시도의 같은 줄이 두 이름으로 함께 있으면 센다. 한쪽에만 있거나 해가 다르면 세지 않는다."""
         def row(sido, name, y="2001"):
@@ -239,6 +265,7 @@ class Published(unittest.TestCase):
             self.assertNotRegex(text, r"culture-research|gov-ax-lab|edu-lab")
         index = K.read(os.path.join(ROOT, "catalog", "index.csv"))
         self.assertEqual(list(index[0]), K.COLS)
+        self.assertFalse([r["이름"] for r in index if r["저장소"] in K.SHUT_REPOS and (r["공개 가능 여부"].startswith("예") or r["저장소 공개"] != "비공개")])
         self.assertFalse([r["이름"] for r in index if "변경금지" in r["이용조건"] and r["공개 가능 여부"].startswith("예")])
         ids = [r["학교ID"] for r in K.read(os.path.join(ROOT, "catalog", "school_region.csv.gz"))]
         self.assertEqual(len(ids), len(set(ids)))
