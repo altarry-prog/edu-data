@@ -91,6 +91,19 @@ def place(sido, sgg, known=None):
     return sido, sgg if known is None or (sido, sgg) in known else ""
 
 
+def current(rows, key=()):
+    """이름이 바뀐 시도의 기관이 옛 이름과 새 이름으로 함께 올린 자료에서 옛 줄을 뺀다(더하면 두 번 센다). 돌려주는 것: (남긴 줄, 뺀 수)
+    key 가 없으면 새 이름의 기관이 있는 옛 기관의 줄을 모두 빼고, 있으면 그 칸들이 같은 줄이 새 이름에도 있을 때만 뺀다."""
+    def new(r):
+        a, _, b = (r.get("INSTT_NM") or "").strip().partition(" ")
+        old = next((k for k in MERGED if a.startswith(k)), "")
+        return f"{MERGED[old]}{a[len(old):]} {b}".strip() if old else ""
+    sig = lambda name, r: (name, *(str(r.get(k) or "").strip() for k in key))  # noqa: E731
+    have = {sig((r.get("INSTT_NM") or "").strip(), r) for r in rows if not new(r)}
+    kept = [r for r in rows if not new(r) or sig(new(r), r) not in have]
+    return kept, len(rows) - len(kept)
+
+
 def by_address(row, cols, known):
     for c in cols:
         t = (row.get(c) or "").split()
@@ -103,7 +116,7 @@ def by_address(row, cols, known):
 
 def blank():
     return {"학교": {a: {b: 0 for b in OWNERS} for a in LEVELS}, "분교": 0, "인구": {}, "사서": {k: 0 for k in LIB.values()},
-            "평생시설": {}, "강좌": 0, "폐교": {}}
+            "평생시설": {}, "시설 상태 모름": 0, "강좌": 0, "폐교": {}}
 
 
 def regions(get):
@@ -159,22 +172,29 @@ def regions(get):
             for b in boxes:
                 b["사서"][k] += v
 
-    fac = [r for r in table(get(STD, "data/lifelong-facility/latest.csv.gz")) if r["REG_STTS_SE_NM"] not in ("폐원", "휴원")]
+    twice = {}
+    fac, twice["평생교육시설"] = current(table(get(STD, "data/lifelong-facility/latest.csv.gz")))
+    fac = [r for r in fac if r["REG_STTS_SE_NM"].strip() not in ("폐원", "휴원")]
     for r in fac:
         p = by_address(r, ("LCTN_ROAD_NM_ADDR", "LCTN_LOTNO_ADDR"), known)
         if not p[1]:
             p = place(r["CTPV_NM"], r["SGG_NM"], known)
         kind = r["FLCT_SE_NM"].strip() or "표시 없음"
-        add(p, "평생교육시설", lambda b, k=kind: b["평생시설"].update({k: b["평생시설"].get(k, 0) + 1}))
+        unsure = not r["REG_STTS_SE_NM"].strip()   # 문을 닫았는지 원자료에 안 적힌 곳
 
-    lec = table(get(STD, "data/lifelong-lecture/latest.csv.gz"))
+        def facility(b, k=kind, u=unsure):
+            b["평생시설"][k] = b["평생시설"].get(k, 0) + 1
+            b["시설 상태 모름"] += u
+        add(p, "평생교육시설", facility)
+
+    lec, _ = current(table(get(STD, "data/lifelong-lecture/latest.csv.gz")), ("LCTRE_NM", "EDC_START_DAY", "EDC_START_TIME"))
     year = collections.Counter(r["EDC_START_DAY"][:4] for r in lec).most_common(1)[0][0]   # 신고가 가장 많은 해(해가 바뀐 직후 0이 되지 않게)
     lec = [r for r in lec if r["EDC_START_DAY"][:4] == year]
     for r in lec:
         p = by_address(r, ("EDC_RDNMADR", "INSTT_NM"), known)
         add(p, "평생학습 강좌", lambda b: b.update({"강좌": b["강좌"] + 1}))
 
-    closed = table(get(STD, "data/closed-school/latest.csv.gz"))
+    closed, twice["폐교"] = current(table(get(STD, "data/closed-school/latest.csv.gz")))
     for r in closed:
         p = by_address(r, ("RDNMADR", "LNMADR"), known)
         if not p[1]:
@@ -196,7 +216,7 @@ def regions(get):
                     "정리본": f"https://github.com/altarry-prog/{repo}/tree/main/data/{d}"})
     days = {"학교": max(r["REFERENCE_DATE"] for r in sch), "평생시설": [min(r["CRTR_YMD"] for r in fac), max(r["CRTR_YMD"] for r in fac)],
             "강좌": year, "폐교": [min(r["CRTR_YMD"] for r in closed), max(r["CRTR_YMD"] for r in closed)], "사서": teach[0]["기준일"]}
-    data = {"기준일": days, "인구 시점": [d for d, _ in series], "원천": src, "지역을 정하지 못한 줄": dict(lost),
+    data = {"기준일": days, "인구 시점": [d for d, _ in series], "원천": src, "지역을 정하지 못한 줄": dict(lost), "옛 이름으로 또 올라와 뺀 줄": twice,
             "시군구": [{"시도": a, "시군구": b, **v} for (a, b), v in out.items()], "합": total}
     return data, lists
 
@@ -237,6 +257,20 @@ def here(repo, folder):
     return f"https://github.com/altarry-prog/{repo}/tree/main/{urllib.parse.quote(folder)}"
 
 
+def once(rows):
+    """포털의 같은 자료가 두 저장소에 있으면 한 저장소 것만 남긴다. 다 받은 쪽을 먼저, 같으면 이 저장소(edu-data)를 남긴다."""
+    rank = {"받음": 0, "일부 받음": 1}
+    best, marks = {}, []
+    for r in rows:
+        m = re.search(r"data\.go\.kr/data/(\d+)", r[7] or "")
+        repo = (re.search(r"altarry-prog/([^/]+)", r[8]) or [0, "edu-data"])[1]
+        at = (rank.get(r[3], 2), repo != "edu-data", repo)
+        if m:
+            best[m[1]] = min(best.get(m[1], at), at)
+        marks.append((m[1] if m else "", repo))
+    return [r for r, (pk, repo) in zip(rows, marks) if not pk or best[pk][2] == repo]
+
+
 def index(get, root):
     """자료 색인: 이 저장소가 받은 것 + 문화 쪽이 이미 받은 교육 자료 + 포털 목록에 있으나 아직 안 받은 것."""
     rows, seen = [], set()
@@ -269,12 +303,22 @@ def index(get, root):
             seen.add(m.group(1))
         org, _, rest = r["자료"].partition("_")
         rows.append([r["자료"], org if rest else "", axis(r["자료"]), "받음" if str(r["상태"]).startswith(("성공", "완료")) else "일부 받음", r["건수"], r["기준일"],
-                     re.sub(r"^공공데이터포털 이용허락범위: ", "", str(r["이용조건"])), link(r["원천"]), here(r["저장소"], r["폴더"])])
+                     re.sub(r"^공공데이터포털 이용허락범위: ", "", str(r["이용조건"])), link(r["원천"]), here(r["저장소"], "data/" + r["폴더"] if r["폴더"].startswith("dg/") else r["폴더"])])
     for c in load_csv(os.path.join(root, "catalog", "edu_catalog.csv")):
         if c["pk"] not in state and c["pk"] not in seen:
             rows.append([c["자료"], c["기관"], c["갈래"], "아직 안 받음", "", c["수정일"], c["이용허락범위"], c["원천"], ""])
+    rows = once(rows)
     rows.sort(key=lambda r: ("부천" not in f"{r[0]}{r[1]}", "경기" not in f"{r[0]}{r[1]}", r[3] == "아직 안 받음", r[0]))
     return {"칸": COLS, "줄": rows}
+
+
+def abroad(root, name, v):
+    """해외 원천 하나의 현황. 표와 줄은 표 목록에서 지금 올라가 있는 것만 다시 센다(원천 요약에는 뒤에 내린 표가 남아 있음)."""
+    at = os.path.join(root, "data", "world", name)
+    rows = load_csv(os.path.join(at, "catalog.csv"))
+    up = [r for r in rows if r["상태"] == "성공"]
+    return {"자료": load_json(os.path.join(at, "meta.json")).get("자료", name), **v,
+            **({"표": len(up), "목록": len(rows), "줄": sum(num(r["줄"]) for r in up)} if rows else {})}
 
 
 def status(root, idx):
@@ -287,7 +331,7 @@ def status(root, idx):
     return {"상태별": c(3), "갈래별": {k: dict(v) for k, v in sorted(axes.items(), key=lambda x: -sum(x[1].values()))},
             "줄 수": sum(num(r[4]) for r in idx["줄"] if r[4] != ""),
             "포털": {k: portal[k] for k in ("후보", "본 자료", "남은 것", "수집일") if k in portal},
-            "해외": {k: {"자료": load_json(os.path.join(root, "data", "world", k, "meta.json")).get("자료", k), **v} for k, v in (world.get("원천별") or {}).items()},
+            "해외": {k: abroad(root, k, v) for k, v in (world.get("원천별") or {}).items()},
             "원천": [{"이름": n, "갈래": a, "주소": u, "받음": urllib.parse.urlparse(u).netloc.removeprefix("www.") in urls} for n, a, u in PLAN]}
 
 
