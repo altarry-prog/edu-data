@@ -232,6 +232,20 @@ class Unit(unittest.TestCase):
         self.assertEqual(self.look("가재단_장학금 지원 현황", *grant), unit.PERSON)
         self.assertEqual(self.look("고려대학교_학생 현황", {"성별": "남", "학년": "1", "거주지": "부천"}), unit.PERSON)   # 학교 이름의 '고려' 는 역사 자료가 아니다
 
+    def test_one_persons_act(self):
+        """시간, 점수, 인덱스 칸이 있어도 한 줄이 한 사람의 신청, 수료, 응답, 접속이면 사람이다. 40개 자료가 이 틈으로 공개됐다(2026-12-29)."""
+        many = lambda **c: [{k: (f"{i * 7 + 3}" if v == "#" else f"2024-0{i % 9 + 1}-11" if v == "날" else v[i % len(v)]) for k, v in c.items()} for i in range(120)]  # noqa: E731
+        for name, rows in (("가시_온라인교육 수료정보", many(강의인덱스="12", 강의명=["가", "나"], 강의시작시간="날", 발급인덱스="#")), ("가시_교육 후기", many(**{"수강코드(FK)": "#", "평점": "45", "등록일자": "날"})),
+                           ("가시_학습출결", many(**{"입과번호(ENRL_NO)": "#", "집계학습수(TOT_LRNG_CNT)": "123"})), ("가시_도서대출정보현황", many(도서명=["가", "나"], 대출일="날")),
+                           ("가시_메뉴만족도조사정보", many(메뉴명=["공지", "일정"], 메뉴평가점수="345", 등록연도=["2020", "2021"])), ("가시_방문통계", many(방문일시="날", 방문자브라우저유형=["가", "나"], 방문자단말기유형=["PC", "폰"])),
+                           ("가시_도서관 비치희망정보", many(제목=["가", "나"], 작가=["다", "라"], 출판사=["마", "바"])), ("가시_수강내역(과목점수)", many(수강번호="#", 평가항목명=["출석", "시험"], 평가총점="#")),
+                           ("가시_사업공고 경력사항", many(**{"신청 시퀀스": "#", "기업 이름": ["가", "나"], "직무": ["다", "라"]})), ("가시_외부검증위원 이수 현황", many(**{"회원아이디 비식별화": "#", "교육과정명": ["가", "나"]}))):
+            self.assertEqual(unit.look(list(rows[0]), rows, name)[0], unit.PERSON, name)
+        for name, rows, kind in (("가시_교육 수료 현황", many(과정명=["가", "나"], 수료인원="#"), "집계"), ("가시_강좌 신청 안내", many(강좌명=["가", "나"], 신청시작일="날", 교육시간="234"), "과정과 행사"),
+                                 ("가시_학교 현황", many(학교명=["가초", "나초"], 평가점수="345"), "집계"), ("가시_시설 예약", many(시설명=["가", "나"], 예약인원="#"), "집계"),
+                                 ("가시_설문 문항", many(설문제목=["가", "나"], 문항내용=["다", "라"]), "글"), ("가시_교육신청 분류", many(구분=["가", "나"], 명칭=["다", "라"]), unit.UNKNOWN)):
+            self.assertEqual(unit.look(list(rows[0]), rows, name)[0], kind, name)
+
     def test_gate(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "row_unit.json")
@@ -742,6 +756,26 @@ class World(unittest.TestCase):
         b = 'id,legalcategory\n1,"{""code"": ""1000"", ""label"": null}"\n2,"{""code"": ""5710"", ""label"": null}"\n3,{}\n4,"{""code"": ""111""}"\n'.encode()
         self.assertEqual(world.tidy(b, ",", True, (), True)[1], 3)
 
+    def test_french_sole_traders_by_number(self):
+        """분류 칸이 없는 표는 같은 원천의 명부에서 찾은 사업자번호로 뺀다. 명부를 못 읽으면 올리지 않고 오류를 낸다."""
+        i = world.FR_BY_ID[0]
+        book = b"siren,code_de_categorie_juridique\n111,1000\n222,5710\n333,2210\n"
+        ids = world.solo_ids("france_sup", i, lambda u: gzip.compress(book))
+        self.assertEqual((ids, world.solo_ids("france_sup", "x", None), world.solo_ids("taiwan", i, None)), ({"111", "333"}, frozenset(), frozenset()))
+        z, n, *_ = world.tidy(b"siren,entreprise\n111,A B\n222,SA\n,X\n", ",", True, (), True, solos=ids)
+        self.assertEqual((n, gzip.decompress(z).decode().split("\r\n")[1:-1]), (2, ["222,SA", ",X"]))
+        with self.assertRaises(RuntimeError):
+            world.solo_ids("france_sup", i, lambda u: b"siren,code_de_categorie_juridique\n222,5710\n")
+        with self.assertRaises(RuntimeError):
+            world.tidy(b"a,b\n1,2\n", ",", True, (), True, solos=ids)
+
+        def down(u):
+            if u == world.FR_BOOK:
+                raise OSError("끊김")
+            return b"siren,entreprise\n111,A B\n"
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(OSError):
+            reclean.foreign(d, "france_sup", {"id": i, "상태": "성공", "자리": f"https://r/download/w/{i}.csv.gz", "뺀 칸": "", "가린 칸": "0"}, down, None, False)
+
     def test_wide_cell(self):
         self.assertEqual(world.tidy(b"a,b\n1," + b"x" * 200000 + b"\n")[1], 1)
 
@@ -847,6 +881,21 @@ class Reclean(unittest.TestCase):
             put.clear()
             self.assertEqual((list(go()), put), (["portal/4"], {}))   # 끝낸 것은 다시 하지 않고, 실패한 것만 다시 한다
 
+
+    def test_counts_of_withdrawn_table_go(self):
+        """표를 내리면 그 표의 시군구별 줄 수도 지운다. 남은 표가 있으면 그 표의 줄로 다시 센다."""
+        near = "시도,시군구,학교명\n경기도,부천시,가\n서울특별시,중구,나\n서울특별시,중구,다\n"
+        with tempfile.TemporaryDirectory() as d:
+            for keep in (False, True):
+                parts = [{"표": "가", "정리본": "올리지 않음: 한 줄이 한 사람"}] + ([{"표": "나", "파일": "2.csv.gz", "칸": ["시도", "시군구", "학교명"]}] if keep else [])
+                reclean.save(os.path.join(d, "meta.json"), {"자료": "학교 현황", "상태": "성공", "비고": "", "기준일": "2026-01-01", "표": parts})
+                with open(os.path.join(d, "2.csv.gz"), "wb") as f:
+                    f.write(gzip.compress(near.encode("utf-8-sig")))
+                f = os.path.join(d, "by_sigungu.csv")
+                pf.write_csv(f, [{"시도": "경기도", "시군구": "부천시", "값": 7}], ["시도", "시군구", "값"])
+                reclean.portal(d, "0", None, None, False)
+                self.assertEqual([(r["시군구"], r["값"]) for r in pf.load(f)], [("부천시", "1"), ("중구", "2")] if keep else [])
+                self.assertEqual(os.path.exists(f), keep)
 
     def test_whole_foreign_table_comes_down(self):
         """통째로 내릴 해외 표: Release 는 안내로 덮고 본문 파일은 지우고, 목록에는 까닭만 남긴다."""

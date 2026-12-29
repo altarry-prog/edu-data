@@ -6,6 +6,7 @@
 사용: python3 collectors/reclean.py [--body]   (--body: 본문 표만 고치고 상태표와 끝낸 목록은 건드리지 않는다)
 """
 import argparse
+import collections
 import csv
 import datetime as dt
 import gzip
@@ -59,6 +60,7 @@ def portal(d, pk, http, put, body):
     meta = load(os.path.join(d, "meta.json"), None)
     if not meta:
         return None
+    area = collections.Counter()
     for i, p in enumerate(meta["표"], 1):
         u = p.get("파일") or ""
         far = u.startswith("http")
@@ -81,6 +83,7 @@ def portal(d, pk, http, put, body):
                 p.pop(k, None)
             p.update({"정리본": "올리지 않음: " + why, "뺀 칸": p.get("뺀 칸", []) + [c for c in gone if c not in p.get("뺀 칸", [])]})
             continue
+        area.update(clean.region(r) for r in rows)
         if good == rows and not gone:
             continue
         cols = [c for c in p["칸"] if c not in gone]
@@ -94,6 +97,9 @@ def portal(d, pk, http, put, body):
             os.replace(tmp, os.path.join(d, u))
         p.update({"칸": cols, "뺀 칸": p.get("뺀 칸", []) + gone, "가린 칸": int(p.get("가린 칸") or 0) + n})
     kept = [p for p in meta["표"] if "파일" in p]
+    near = os.path.join(d, "by_sigungu.csv")
+    if len(kept) < len(meta["표"]) and os.path.exists(near) and not (body and any(p["파일"].startswith("http") for p in kept)):   # 내린 표의 줄까지 센 시군구 집계를 고친다
+        pf.areas(near, area, meta.get("기준일", ""))
     if meta["상태"] in ("성공", "정리본 일부만", "정리본 없음") and meta["표"]:
         meta["상태"] = "성공" if len(kept) == len(meta["표"]) else "정리본 일부만" if kept else "정리본 없음"
         meta["비고"] = next((p["정리본"] for p in meta["표"] if "정리본" in p), "")
@@ -117,7 +123,7 @@ def foreign(d, name, r, http, put, body):
         why = world.private(name, r["id"])
         if why:
             raise world.Skip(why)
-        z, lines, gone, n = world.tidy(raw, ",", world.SOURCES[name][5], world.CHINESE.get(name, ()), name in world.FRENCH, name == "netherlands", world.gate(name, r))
+        z, lines, gone, n = world.tidy(raw, ",", world.SOURCES[name][5], world.CHINESE.get(name, ()), name in world.FRENCH, name == "netherlands", world.gate(name, r), world.solo_ids(name, r["id"], http))
     except world.Skip as e:   # 통째로 내릴 표
         if far:
             put(*r["자리"].split("/")[-2:], NOTICE)
