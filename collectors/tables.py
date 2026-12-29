@@ -82,12 +82,13 @@ def covers(above, low):
     return bool(gap) and gap[0] == 0 and all(any(j < len(r) and str(r[j]).strip() for r in above) for j in gap[:2])
 
 
-def under(top, low):
-    """low 가 top 의 합친 칸 아래에 놓인 둘째 제목 줄인가. 글자뿐이고, 앞 칸이 비었고, top 의 빈칸이나 그 바로 앞 칸 아래에만 있다."""
+def under(top, low, more=False):
+    """low 가 top 의 합친 칸 아래에 놓인 둘째 제목 줄인가. 글자뿐이고, 앞 칸이 비었고, top 의 빈칸이나 그 바로 앞 칸 아래에만 있다.
+    둘째 제목 줄을 이미 찾았으면(more) 셋째부터는 자리를 덜 따진다."""
     cell = lambda r, j: str(r[j]).strip() if j < len(r) else ""  # noqa: E731
     on = [j for j in range(len(low)) if cell(low, j)]
     return (len(on) >= 2 and not cell(low, 0) and not any(_NUM.fullmatch(cell(low, j)) for j in on)
-            and any(not cell(top, j) for j in on) and all(not cell(top, j) or not cell(top, j + 1) for j in on))
+            and any(not cell(top, j) for j in on) and (more or all(not cell(top, j) or not cell(top, j + 1) for j in on)))
 
 
 def to_dicts(t):
@@ -107,15 +108,32 @@ def to_dicts(t):
     elif above and covers(above, t[h]):   # 마지막 제목 줄만 골라 윗줄의 '학생수' 를 잃는 꼴
         head = stack(above + [t[h]])
     elif not data_like(t[h]):   # 첫 줄이 다 찬 것처럼 보여도 '학생변동' 아래에 '전출', '전입' 이 한 줄 더 있는 꼴
-        k = next((k for k in range(h + 1, min(h + 5, len(t))) if any(str(c).strip() for c in t[k])), None)
-        if k and k + 1 < len(t) and under(t[h], t[k]):
-            head, body = stack([t[h], t[k]]), k + 1
+        heads = [t[h]]
+        for k in range(h + 1, min(h + 6, len(t) - 1)):
+            if not any(str(c).strip() for c in t[k]):
+                continue
+            if not under(t[h], t[k], len(heads) > 1):
+                break
+            heads.append(t[k])
+            body = k + 1
+        if len(heads) > 1:
+            head = stack(heads)
     cols, seen = [], {}
     for j, c in enumerate(head):
         c = re.sub(r"\s+", " ", str(c)).strip().lstrip("\ufeff") or f"칸{j + 1}"
         seen[c] = seen.get(c, 0) + 1
         cols.append(c if seen[c] == 1 else f"{c}_{seen[c]}")
     return [dict(zip(cols, r + [""] * (len(cols) - len(r)))) for r in t[body:] if any(str(c).strip() for c in r)]
+
+
+def rehead(rows):
+    """이미 올린 표(줄 사전)의 첫 몇 줄이 나머지 제목이면 제목을 합쳐 다시 읽는다. 아니면 그대로 돌려준다."""
+    if len(rows) < 2:
+        return rows
+    cols = list(rows[0])
+    top = ["" if re.fullmatch(r"칸\d+", c) else re.sub(r"_\d+$", "", c) for c in cols]
+    new = to_dicts([top] + [[r.get(c) or "" for c in cols] for r in rows])
+    return new if new and any(" > " in c for c in new[0]) and not any(" > " in c for c in cols) else rows
 
 
 def unquote(t):

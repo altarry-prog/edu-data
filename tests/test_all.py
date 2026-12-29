@@ -965,6 +965,18 @@ class ManyHeads(unittest.TestCase):
         r = tables.to_dicts([self.P + ["학생변동", ""], ["", "", "", "전출", "전입"], ["", "", "", "", ""], ["경기", "가초", "Ga", "5", "16"], ["경기", "나초", "Na", "15", "16"]])
         self.assertEqual((len(r), r[0]["학생변동 > 전출"], r[0]["학생변동 > 전입"]), (2, "5", "16"))
 
+    def test_three_heads_below(self):
+        r = tables.to_dicts([["학교명", "편성학급수", "", "학생수", "", ""], ["", "계", "특수", "일반학급", "", "특수학급"], ["", "", "", "1학년", "2학년", ""], ["가초", "7", "1", "20", "30", "5"], ["나초", "6", "0", "20", "30", "0"]])
+        self.assertEqual((len(r), list(r[0])), (2, ["학교명", "편성학급수 > 계", "편성학급수 > 특수", "학생수 > 일반학급 > 1학년", "학생수 > 일반학급 > 2학년", "학생수 > 특수학급"]))
+        self.assertEqual(clean.mask_small(r)[0][0]["학생수 > 특수학급"], "<10")
+
+    def test_rehead_published_table(self):
+        c = ["시도", "지역", "학교명", "학생수", "칸5"]
+        rows = [dict(zip(c, v)) for v in (["", "", "", "1학년", "2학년"], ["경기", "부천시", "가초", "30", "5"], ["경기", "부천시", "나초", "30", "15"])]
+        new = tables.rehead(rows)
+        self.assertEqual((len(new), new[0]["학생수 > 1학년"], new[0]["학생수 > 2학년"]), (2, "30", "5"))
+        self.assertEqual(tables.rehead(rows[1:]), rows[1:])
+
     def test_plain_table_is_the_same(self):
         self.assertEqual(tables.to_dicts([["목록"], ["이름", "1", "2", "3"], ["가", "4", "5", "6"]]), [{"이름": "가", "1": "4", "2": "5", "3": "6"}])
         self.assertEqual(tables.to_dicts([["이름", "수", ""], ["", "가", "나"]]), [{"이름": "", "수": "가", "칸3": "나"}])

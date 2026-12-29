@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean  # noqa: E402
 import portal_files as pf  # noqa: E402
 import release  # noqa: E402
+import tables  # noqa: E402
 import unit  # noqa: E402
 import world  # noqa: E402
 
@@ -71,7 +72,8 @@ def portal(d, pk, http, put, body):
         else:
             with open(os.path.join(d, u), "rb") as f:
                 old = f.read()
-        rows = list(csv.DictReader(io.StringIO(plain(old).decode("utf-8-sig"), newline="")))
+        was = list(csv.DictReader(io.StringIO(plain(old).decode("utf-8-sig"), newline="")))
+        rows = tables.rehead(was)
         good, gone, n, why = clean.clean(rows, pk, meta["자료"])
         p["줄 하나"], why = unit.gate(pk, i, good, gone + p.get("뺀 칸", []), meta["자료"], why)
         if why:
@@ -84,9 +86,11 @@ def portal(d, pk, http, put, body):
             p.update({"정리본": "올리지 않음: " + why, "뺀 칸": p.get("뺀 칸", []) + [c for c in gone if c not in p.get("뺀 칸", [])]})
             continue
         area.update(clean.region(r) for r in rows)
-        if good == rows and not gone:
+        if good == rows and not gone and rows is was:
             continue
-        cols = [c for c in p["칸"] if c not in gone]
+        cols = [c for c in (p["칸"] if rows is was else rows[0]) if c not in gone]
+        if rows is not was:   # 둘째 제목 줄이 자료 줄로 세어져 있었음
+            p["건수"] = len(rows)
         tmp = os.path.join(d, ".new.csv.gz")
         pf.write_csv(tmp, good, cols, gz=True)
         if far:
