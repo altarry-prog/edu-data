@@ -280,6 +280,17 @@ class Tables(unittest.TestCase):
         self.assertEqual(len(got), 2)
         self.assertEqual(got[0][1][0]["수"], "2")
 
+    def test_xlsx_head_far_below(self):
+        """제목 위에 표 이름, 안내, 빈 줄이 길어도 여러 줄 제목을 찾는다(인천 늘봄학교, 2026-12-29)."""
+        rows = [["[별첨]"], [], ["운영 현황"], [], ["<작성 유의 사항>"], [], ["교육청", "시군구", "학생 수용 현황", "", "", "", "", ""], ["", "", "1. 신청 학생 수", "", "", "2. 수용 학생 수", "", ""],
+                ["", "", "1학년", "2학년", "계", "1학년", "2학년", "계"], ["인천", "계", "88", "70", "158", "88", "70", "158"], ["인천", "중구", "50", "5", "55", "50", "5", "55"], ["인천", "동구", "38", "65", "103", "38", "65", "103"]]
+        cell = lambda v, i, j: f'<c r="{"ABCDEFGH"[j]}{i}" t="inlineStr"><is><t>{v.replace("<", "&lt;").replace(">", "&gt;")}</t></is></c>'  # noqa: E731
+        s = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + "".join(
+            f'<row r="{i}">' + ("".join(cell(v, i, j) for j, v in enumerate(r) if v) or f'<c r="H{i}"/>') + "</row>" for i, r in enumerate(rows, 1)) + "</sheetData></worksheet>"
+        got = tables.read(zipped({"xl/workbook.xml": "x", "xl/worksheets/sheet1.xml": s}))[0][0][1]
+        self.assertEqual((len(got), got[1]["학생 수용 현황 > 1. 신청 학생 수 > 2학년"]), (3, "5"))
+        self.assertEqual(clean.mask_small(got)[0][1]["학생 수용 현황 > 1. 신청 학생 수 > 2학년"], "<10")
+
     def test_csv_named_xlsx(self):
         """이름표만 xlsx 인 CSV 는 표로 푼다. 웹 화면이나 글이 아닌 파일은 아니다."""
         for enc in ("cp949", "utf-8-sig", "utf-16"):
