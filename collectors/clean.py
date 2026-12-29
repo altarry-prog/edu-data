@@ -197,10 +197,31 @@ def number(v):
     return int(m.group(1).replace(",", "")) if m else None
 
 
+LEVEL = " > "   # 여러 줄 제목을 합친 칸 이름(tables.stack)
+HEADS = re.compile(r"^(?:교원|직원|교직원)\s*수$|별\s*교원\s*수$")
+
+
+def _deep(c):
+    """여러 줄 제목을 합친 칸이 사람 수인가. 가장 아래 제목부터 보아 먼저 나오는 말로 정한다('학년별 학급수 > 학생수 > 1학년 > 남' 은 학생 수)."""
+    levels = c.split(LEVEL)
+    for x in reversed(levels):
+        if HEADS.search(x):
+            return bool(GENERIC.search(re.sub(r"_\d+$", "", levels[-1])))
+        if NOT.search(x):
+            return False
+        if re.search(_KID, x):
+            return True
+    return False
+
+
 def count_cols(cols, name=""):
     ctx = CTX.search(name) or any(CTX.search(str(c)) for c in cols)
     out = []
     for c in cols:
+        if LEVEL in str(c):
+            if _deep(str(c)):
+                out.append(c)
+            continue
         k = re.sub(r"_\d+$", "", re.sub(r"\s+", "", str(c)))   # 같은 이름이 되풀이되면 뒤에 _2 가 붙는다
         if ctx and AID.search(k) or not NOT.search(str(c)) and (SURE.search(k) or (ctx and GENERIC.search(k))):
             out.append(c)
@@ -213,12 +234,63 @@ def _second(cells):
     return min(left, key=lambda x: x[0])[1] if left else None
 
 
+ALL = re.compile(r"^(?:합\s*계|총\s*계|소\s*계|계|전\s*체)$")
+
+
+MEAN = re.compile(r"(?:학급|교실|교원|교사|\d\s*인)\s*당")
+
+
+def sums(cols):
+    """여러 줄 제목에서 더하면 맞는 칸 묶음: 한 층만 다른 칸들과 그 합계. [칸 이름 목록]"""
+    at = {c: c.split(LEVEL) for c in map(str, cols) if not MEAN.search(c)}
+    out = {}
+    for c, x in at.items():
+        for i in range(len(x)):
+            out.setdefault((i, *x[:i], None, *x[i + 1:]), []).append(c)
+    got = []
+    for key, m in out.items():
+        rest = [v for v in key[1:] if v is not None]
+        whole = [c for c in m if ALL.match(at[c][key[0]])]
+        if not whole and len(m) > 1:   # '일반학급 > 학생수 > 계' 와 '특수학급 > 학생수 > 계' 의 합은 '학생수 > 계'
+            whole = [c for c, x in at.items() if c not in m and len(x) > 1 and set(x) <= set(rest)][:1]
+        if whole and len(set(m + whole)) > 2:
+            got.append(list(dict.fromkeys(m + whole)))
+    return got
+
+
+def hide_sums(r, groups, pairs):
+    """묶음마다 가린 칸이 하나뿐이면 다음으로 작은 칸도 가린다. 가린 칸이 더 안 늘 때까지 한다. 더 가린 수를 돌려준다."""
+    n, more = 0, True
+    for a, b in pairs:   # 계와 여만 있으면 남은 뺄셈으로 나온다
+        x, y = number(r.get(a)), number(r.get(b))
+        if x is not None and y is not None and 0 < x - y < 10:
+            r[b] = HID
+            n += 1
+    while more:
+        more = False
+        for g in groups:
+            if sum(r.get(c) in (LOW, HID) for c in g) == 1:
+                c = _second([(c, number(r.get(c))) for c in g if r.get(c) not in (LOW, HID)])
+                if c is not None:
+                    r[c], more = HID, True
+                    n += 1
+    if any(ALL.match(c.split(LEVEL)[-1]) and r.get(c) in (LOW, HID) for g in groups for c in g):   # 학급 수를 곱하면 가린 합계가 나온다
+        for c in r:
+            if LEVEL in str(c) and MEAN.search(str(c)) and re.search(_KID, str(c)) and number(r[c]):
+                r[c] = HID
+                n += 1
+    return n
+
+
 def mask_small(rows, name=""):
     """(줄들, 가린 칸 수). 학생 수 1~9 와, 빼기로 알 수 있는 칸을 가린다. 0 은 그대로 둔다."""
     cols = list(dict.fromkeys(k for r in rows for k in r))
     cc = count_cols(cols, name)
     vals = [c for c in cols if VALUE.search(re.sub(r"\s+", "", str(c)))]
     rows, n = [dict(r) for r in rows], 0
+    deep = [c for c in cc if LEVEL in str(c)]
+    groups = sums(deep)
+    pairs = [(c, c[:-1] + "여") for c in deep if c.endswith(LEVEL + "계") and c[:-1] + "여" in deep and c[:-1] + "남" not in deep]
     for r in rows:
         if any(isinstance(v, str) and KID_ITEM.search(v) and len(v) < 40 for k, v in r.items() if k not in vals):
             for c in vals:
@@ -236,6 +308,8 @@ def mask_small(rows, name=""):
             c = _second(rest)
             r[c] = HID
             n += 1
+        if deep:
+            n += hide_sums(r, groups, pairs)
     tot = [i for i, r in enumerate(rows) if any(TOTAL.match(str(v or "")) for k, v in r.items() if k not in cc)]
     if tot:
         body = [r for i, r in enumerate(rows) if i not in set(tot)]
@@ -294,11 +368,23 @@ def hidden_people(rows):
     return out
 
 
+SCHOOL_AS_HEAD = re.compile(r"(?<!^)(?:초등학교|중학교|고등학교|유치원)(?:_\d+)?$")
+NUM_AS_HEAD = re.compile(r"\d+(?:\.\d+)?(?:_\d+)?$")
+
+
+def lost_head(cols):
+    """머리글이 없어 첫 학교의 줄이 칸 이름이 된 표인가. 어느 칸이 학생 수인지 몰라 1~9 를 가릴 수 없다."""
+    n = [c for c in cols if NUM_AS_HEAD.match(str(c)) and not re.match(r"(?:19|20)\d\d(?:_\d+)?$", str(c))]
+    return len(n) >= 3 and any(SCHOOL_AS_HEAD.search(str(c)) and not re.match(r"(?:일반|특성화|자율|특수목적|방송통신|병설|단설|공립|사립)", str(c)) for c in cols)
+
+
 def clean(rows, pk, name=""):
     """원천 줄 → (올릴 줄, 뺀 칸, 가린 칸 수, 통째로 안 올리는 까닭)."""
     cols = list(dict.fromkeys(k for r in rows for k in r))
     if (PEOPLE.search(name) or people_table(cols, name)) and "합성데이터" not in name:
         return [], cols, 0, "사람마다 한 줄인 자료로 보임"
+    if lost_head(cols):
+        return [], cols, 0, "머리글이 없어 학생 수 칸을 가릴 수 없음"
     keep = [c for c in cols if not DROP.search(str(c)) and not wordy(rows, c)]
     out = [{k: scrub_names(scrub(r.get(k, "")), k) for k in keep} for r in rows]
     if not NEAR_SKIP.search(name):

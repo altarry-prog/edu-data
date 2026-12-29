@@ -10,6 +10,7 @@ import urllib.request
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clean  # noqa: E402
 import fetch  # noqa: E402
 import tables  # noqa: E402
 import world  # noqa: E402
@@ -66,6 +67,10 @@ def look_file(url, get=fetch.portal_file):
             h = next((i for i, f in enumerate(fill) if f >= max(fill) * 0.8), 0)
             out.append(f"  {name} 제목 {h + 1}째 줄, 칸 수 {fill}")
             out += ["    " + "|".join(r)[:700] for r in t[:h]]
+            rows = tables.to_dicts(t)
+            good, gone, n, why = clean.clean(rows, "", url)
+            cols = list(good[0]) if good else []
+            out.append(f"    → {len(rows)}줄, 가린 칸 {n}, 뺀 칸 {len(gone)}, {why or '사람 수 칸 ' + str(len(clean.count_cols(cols, '학생')))} | " + "|".join(cols)[:900])
         return out
     for i in z.infolist()[:12]:
         out.append(f"  {re.sub(r'[^A-Za-z0-9./_]', '?', i.filename)[-60:]} {i.file_size}B")
