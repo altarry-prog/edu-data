@@ -46,7 +46,7 @@ _KID = r"학생|원아|유아|아동|재학|재적|입학|졸업|진학|취학|�
 SURE = re.compile(rf"(?:{_KID}).*(?:수|인원|명|자|생|아|계|남|여)(?:\(.*\))?$|^(?:{_KID})")
 GENERIC = re.compile(r"^(?:남|여|남자|여자|계|합계|총계|소계|전체|인원|인원수|총인원|명수|현원|지원건수|정원[내외]_?변동)(?:\(명\))?$|^(?:만\s*)?\d\s*(?:학년|세)|"
                      r"_(?:남|여|계)$|(?:학생|장애)$|(?:참여|현재|재실)\s*인원(?:\s*계)?$")
-NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|(?<!지원)건수|개소|면적|금액|비용|단가|예산|비율|율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원(?![내외]_?변동)|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|수용(?!\s*(?:학생|원아|유아|아동))")
+NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|(?<!지원)건수|개소|면적|금액|비용|단가|예산|비율|(?<!자)율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원(?![내외](?:_|변동|$))|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|수용(?!\s*(?:학생|원아|유아|아동))")
 CTX = re.compile(rf"{_KID}|학년|학급|대학\(원\)생|장학[금생]|장학사업")
 AID = re.compile(r"(?:대출|수혜|누적관리)인원수?(?:\(명\))?$|지원인원\(건수\)$|^(?:멘티|선발자)\s*수$")   # 장학금과 학자금 대출을 받은 학생 수. 입시의 지원 인원은 아니다
 VALUE = re.compile(r"^(?:값|수|수치|수치값|데이터|데이터값|통계값|인원|인원수|명|data|value)(?:\(명\))?$", re.I)
@@ -356,6 +356,9 @@ def pinned(sets, span):
 
 def mask_listed(rows, rule):
     """catalog/kid_cols.json 에 적은 표를 가린다. (줄들, 가린 칸 수). 가로 묶음과 세로 묶음에서 가린 칸이 되짚어지지 않을 때까지 되풀이한다."""
+    if "세로" not in rule and len(rows) > 1:   # 묶음이 모두 한 줄 안이면 줄마다 따로 본다(큰 표에서 빠르고 결과는 같다)
+        got = [mask_listed([r], rule) for r in rows]
+        return [g[0][0] for g in got], sum(g[1] for g in got)
     rows = [dict(r) for r in rows]
     cols = [c for c in rule["칸"] if any(c in r for r in rows)]
     was = [{c: number(r.get(c)) for c in cols} for r in rows]
@@ -364,7 +367,8 @@ def mask_listed(rows, rule):
         for c in cols:
             if 0 < (w[c] or 0) < 10:
                 r[c] = LOW
-    sets = [[(i, c) for c in g if c in cols] for g in rule.get("묶음", []) for i in range(len(rows))]
+    ghost = {c for g in rule.get("묶음", []) for c in g if c[0] in "?!"}   # 표에 없는 칸: '?' 는 표에 안 적힌 합계, '!' 는 빼면 나오는 사람 수(계와 여만 있는 표의 남)
+    sets = [[(i, c) for c in g if c in cols or c in ghost] for g in rule.get("묶음", []) if g[-1] in cols or g[-1] in ghost and sum(c in cols for c in g) > 1 for i in range(len(rows))]
     if "세로" in rule:
         by = {}
         for i, r in enumerate(rows):
@@ -384,8 +388,10 @@ def mask_listed(rows, rule):
             for c in cols:
                 v = number(r.get(c)) or 0
                 span[i, c] = (1, 9) if r.get(c) == LOW else (1, 10 ** 9) if r.get(c) == HID else (v, v)
+            span.update({(i, c): (0, 10 ** 9) for c in ghost})
         hid = {k for k, (a, b) in span.items() if a != b}
         low, fixed = pinned(sets, span)
+        low = {k for k in low if k[1][0] != "?"}
         for k in sorted(low & hid):
             at, seen = {k}, {k}
             while at:   # 그 칸이 든 묶음부터, 보이는 칸이 없으면 되짚히는 이웃 칸의 묶음으로

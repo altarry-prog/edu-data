@@ -1033,6 +1033,24 @@ class KidCols(unittest.TestCase):
         self.assertEqual(g[1:3], [[True, True, True], [True, True, False]])   # 1학년만 가리면 2학년의 덧셈으로 5가 되짚힌다
         self.assertEqual((n, got[1]["가"], got[1]["율"]), (sum(map(sum, g)), "<10", "가림"))
 
+    def test_ghost_cells(self):
+        """표에 합계가 없어도 더하면 같은 두 묶음('?'), 계와 여만 있어 빼면 나오는 남('!')도 되짚히지 않게 가린다."""
+        rule = {"칸": ["내국인", "외국인", "남", "여"], "묶음": [["내국인", "외국인", "?합"], ["남", "여", "?합"]]}
+        got = clean.mask_listed([{"내국인": "150", "외국인": "2", "남": "99", "여": "53"}], rule)[0][0]
+        self.assertEqual((got["외국인"], sum(v in ("<10", "가림") for v in got.values())), ("<10", 2))
+        rule = {"칸": ["계", "여"], "묶음": [["여", "!남", "계"]]}
+        got = clean.mask_listed([{"계": "23", "여": "20"}, {"계": "50", "여": "20"}], rule)[0]
+        self.assertEqual(got, [{"계": "23", "여": "가림"}, {"계": "50", "여": "20"}])
+        rule = {"칸": ["여", "합"], "묶음": [["남", "여", "계"], ["여", "?합"]]}   # 이 표에 합계 칸이 없는 묶음은 보지 않는다
+        self.assertEqual(clean.mask_listed([{"여": "3", "합": "12"}], rule)[0], [{"여": "<10", "합": "12"}])
+
+    def test_autonomous_school_and_quota(self):
+        """'자율고' 의 '율' 과 '정원내' 의 '정원' 때문에 학생 수 칸을 놓치지 않는다. 충원율과 학생정원은 그대로 둔다."""
+        c = "중학교 진학 > 자율고 > 남"
+        self.assertEqual(clean.mask_small([{"학교명": "가중", c: "3"}])[0][0][c], "<10")
+        r = {"학교명": "가대", "학과명": "나과", "재학생_여_정원내": "4", "정원내 재학생충원율": "9", "학생정원": "5", "모집인원_정원내": "6"}
+        self.assertEqual(list(clean.mask_small([r])[0][0].values()), ["가대", "나과", "<10", "9", "5", "6"])
+
     def test_all_ones(self):
         got = clean.mask_listed(self.rows(["1학년", "1", "1", "2", ""]), {"칸": ["가", "나", "계"], "묶음": [["가", "나", "계"]]})[0][0]
         self.assertEqual(got["계"], "<10")
@@ -1044,7 +1062,7 @@ class KidCols(unittest.TestCase):
         for pk, r in clean.listed().items():
             self.assertTrue(pk.isdigit() and r["까닭"] and r["칸"], pk)
             for g in r.get("묶음", []):
-                self.assertLessEqual(set(g), set(r["칸"]), pk)
+                self.assertLessEqual({c for c in g if c[0] not in "?!"}, set(r["칸"]), pk)
         got, _, n, _ = clean.clean([{"대학교": "가대", "학사": "3", "석사": "20"}], "15070981", "입학 지원자")
         self.assertEqual((got[0]["학사"], n), ("<10", 1))
 
