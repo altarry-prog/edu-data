@@ -136,11 +136,11 @@ function library(r) {
     <p class="quiet">${esc(R["기준일"]["사서"])} 공시. 자격은 기간제 교원, 강사, 순회 교사까지 센 수이고, 직위는 기간제를 뺀 수입니다. 사서 자격증이 있는 직원은 들어 있지 않습니다.</p>`;
 }
 function lifelong(r) {
-  const e = Object.entries(r["평생시설"]).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...e.map(x => x[1])), d = R["기준일"]["평생시설"];
+  const unsure = r["시설 상태 모름"] || 0, e = Object.entries(r["평생시설"]).sort((a, b) => b[1] - a[1]), max = Math.max(1, ...e.map(x => x[1])), d = R["기준일"]["평생시설"];
   $("lifelong").innerHTML = `<p style="margin:0">신고된 평생교육시설 <b>${fmt(sum(r["평생시설"]))}곳</b></p>` +
     e.map(([n, v]) => `<div class="barrow"><p><span>${esc(n)}</span><span>${fmt(v)}곳</span></p>${stack([[n, v, "--s1"]], max)}</div>`).join("") +
     `<p>${esc(R["기준일"]["강좌"])}년에 시작한 평생학습 강좌 <b>${fmt(r["강좌"])}개</b></p>
-    <p class="quiet">시설은 폐원과 휴원을 뺐고, 기관마다 기준일이 ${esc(d[0])}부터 ${esc(d[1])}까지 다릅니다. 강좌는 표준데이터로 올린 기관 것만 세므로 실제보다 적을 수 있어 지역끼리 견주지 않았습니다.</p>`;
+    <p class="quiet">시설은 폐원과 휴원으로 적힌 곳을 뺐습니다.${unsure ? ` 위 숫자 가운데 ${fmt(unsure)}곳은 원자료에 운영 상태가 비어 있어, 문을 닫은 곳이 섞였을 수 있습니다.` : ""} 기관마다 기준일이 ${esc(d[0])}부터 ${esc(d[1])}까지 다릅니다. 강좌는 표준데이터로 올린 기관 것만 세므로 실제보다 적을 수 있어 지역끼리 견주지 않았습니다.</p>`;
 }
 async function closed(r, sido, sgg) {
   const e = Object.entries(r["폐교"]), box = $("closed"), d = R["기준일"]["폐교"];
@@ -223,7 +223,7 @@ async function status() {
   $("stBody").innerHTML = `
   <article><h2>갈래마다 받은 자료</h2><div class="scroll" style="max-height:none" tabindex="0" role="region" aria-label="갈래별 표"><table><thead><tr><th scope="col">갈래</th>${st.map(s => `<th scope="col" class="n">${esc(s)}</th>`).join("")}</tr></thead><tbody>${
     Object.entries(d["갈래별"]).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th>${st.map(s => `<td class="n">${fmt(v[s] || 0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
-    <p class="quiet">문화정책 자료를 모을 때 이미 받은 교육 자료도 함께 셉니다.</p></article>
+    <p class="quiet">문화정책 자료를 모을 때 이미 받은 교육 자료도 함께 셉니다. 같은 공공데이터포털 자료를 두 곳에서 받았으면 한 건으로 셉니다.</p></article>
   <article><h2>교육 자료를 받아 올 곳</h2><table><thead><tr><th scope="col">원천</th><th scope="col">상태</th></tr></thead><tbody>${
     d["원천"].map(s => `<tr><td><a href="${url(s["주소"])}">${esc(s["이름"])}</a></td><td>${s["받음"] ? "받고 있음" : "준비 중"}</td></tr>`).join("")}</tbody></table>
     ${p["후보"] ? `<p>공공데이터포털은 ${fmt(p["후보"])}건 가운데 ${fmt(p["본 자료"])}건을 살펴봤습니다.</p>` : ""}

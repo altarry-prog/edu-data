@@ -41,7 +41,8 @@ FAKE = {
     "data/closed-school/latest.csv.gz": c({"RDNMADR": "", "LNMADR": "전라남도 동구 1", "CTPV_NM": "", "SGG_NM": "", "PRCUSE_STUS_SE_NM": "대부", "CLS_CO_NM": "마초", "SCHL_RK_SE_NM": "초등학교", "CLS_CO_YR": "1999", "CRTR_YMD": "2026-01-01"}),
     "docs/index_data.json": json.dumps({"칸": ["저장소", "폴더", "자료", "원천", "기준일", "이용조건", "상태", "건수"], "줄": [
         ["culture-files", "data/1", "부천시_평생학습 강좌", "https://www.data.go.kr/data/111/fileData.do", "2026-01-01", "제한 없음", "성공", 5],
-        ["culture-files", "data/2", "부천시_공원", "https://www.data.go.kr/data/112/fileData.do", "", "", "성공", 5]]}).encode(),
+        ["culture-files", "data/2", "부천시_공원", "https://www.data.go.kr/data/112/fileData.do", "", "", "성공", 5],
+        ["gov-lib-data", "dg/3", "학교 통계", "", "", "", "성공", 5]]}).encode(),
 }
 for _, f in B.POP:
     FAKE["data/population/" + f] = c(pop("경기도", "부천시", 1100), pop("광주광역시", "동구", 510), pop("인천광역시", "서구", 99))
@@ -76,6 +77,33 @@ class Build(unittest.TestCase):
         self.assertEqual(d["합"]["전국"]["학교"]["초등학교"]["공립"], 3)       # 지역 모르는 학교도 전국 합에는 들어감
         self.assertEqual(d["지역을 정하지 못한 줄"], {"학교": 1})
 
+    def test_renamed_reporter_counted_once(self):
+        a = {"INSTT_NM": "광주광역시교육청", "LCTRE_NM": "가", "EDC_START_DAY": "1", "EDC_START_TIME": "9"}
+        rows = [a, {**a, "INSTT_NM": "전남광주통합특별시교육청"}, {**a, "INSTT_NM": "전라남도교육청", "LCTRE_NM": "나"}, {**a, "INSTT_NM": "전라남도 광양시"}, {**a, "INSTT_NM": "경기도 부천시"}]
+        self.assertEqual([r["INSTT_NM"] for r in B.current(rows)[0]], ["전남광주통합특별시교육청", "전라남도 광양시", "경기도 부천시"])   # 새 이름의 기관이 없으면 그대로
+        kept, n = B.current(rows, ("LCTRE_NM", "EDC_START_DAY", "EDC_START_TIME"))
+        self.assertEqual((n, [r["LCTRE_NM"] for r in kept if r["INSTT_NM"] == "전라남도교육청"]), (1, ["나"]))   # 새 이름에 없는 강좌는 남김
+        self.assertEqual(B.current([{"X": "1"}]), ([{"X": "1"}], 0))
+
+    def test_facility_without_state_is_told(self):
+        f = B.table(FAKE["data/lifelong-facility/latest.csv.gz"])
+        more = {**FAKE, "data/lifelong-facility/latest.csv.gz": c(*f, {**f[0], "REG_STTS_SE_NM": " "})}
+        self.assertEqual(self.go(lambda r, p: get(r, p) if p.endswith("meta.json") else more[p]), [])
+        b = next(x for x in self.read("regions.json")["시군구"] if x["시군구"] == "부천시")
+        self.assertEqual((sum(b["평생시설"].values()), b["시설 상태 모름"]), (2, 1))
+
+    def test_same_portal_data_once(self):
+        row = lambda st, repo, pk="1", n="가": [n, "", "", st, 1, "", "", f"https://www.data.go.kr/data/{pk}/fileData.do", f"https://github.com/altarry-prog/{repo}/tree/main/x" if repo else ""]  # noqa: E731
+        got = B.once([row("받음", "edu-data"), row("받음", "culture-files"), row("주소만", "edu-data", "2"), row("받음", "culture-files", "2"), row("받음", "culture-files", "2", "나")])
+        self.assertEqual([(r[8].split("/")[4], r[0]) for r in got], [("edu-data", "가"), ("culture-files", "가"), ("culture-files", "나")])
+
+    def test_abroad_counts_what_is_up(self):
+        at = os.path.join(self.root, "data", "world", "x")
+        os.makedirs(at)
+        with open(os.path.join(at, "catalog.csv"), "wb") as f:
+            f.write(c({"id": "a", "상태": "성공", "줄": 5}, {"id": "b", "상태": "목록만", "줄": 90}))
+        self.assertEqual(B.abroad(self.root, "x", {"상태": "일부", "표": 2, "목록": 2, "줄": 95}), {"자료": "x", "상태": "일부", "표": 1, "목록": 2, "줄": 5})
+
     def test_no_coordinates_or_address(self):
         self.go()
         t = json.dumps(self.read("schools/경기도.json"), ensure_ascii=False)
@@ -91,7 +119,8 @@ class Build(unittest.TestCase):
                 f.write(c(*rows))
         self.go()
         rows = {r[0]: r[3] for r in self.read("index.json")["줄"]}
-        self.assertEqual(rows, {"유치원 현황": "받음", "부천시_평생학습 강좌": "받음", "학교 77": "아직 안 받음"})
+        self.assertIn("https://github.com/altarry-prog/gov-lib-data/tree/main/data/dg/3", [r[8] for r in self.read("index.json")["줄"]])
+        self.assertEqual(rows, {"유치원 현황": "받음", "부천시_평생학습 강좌": "받음", "학교 통계": "받음", "학교 77": "아직 안 받음"})
 
     def test_network_error_keeps_old_and_goes_on(self):
         self.go()
