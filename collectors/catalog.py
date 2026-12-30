@@ -23,6 +23,9 @@ SRC = "https://www.data.go.kr/data/15062804/fileData.do"
 HAVE = "https://raw.githubusercontent.com/altarry-prog/gov-lib-data/main/catalog/all_index.json"
 COLS = ["pk", "유형", "갈래", "순위", "자료", "기관", "분류체계", "확장자", "수정일", "내려받기수", "이용허락범위", "신청 구분", "심의", "이미 있음", "원천"]
 
+# 문화 쪽에 있어도 직접 받는 것: 사이트가 쓰는 표준데이터 넷. 문화 쪽 저장소가 비공개라 사이트가 못 읽는다(2026-12-29 팀장 결정)
+OWN = {"15021148", "15107727", "15013110", "15107729"}
+
 # 갈래(위에서부터 먼저 걸리는 것)
 AXES = [
     ("유치원과 돌봄", r"유치원|늘봄|돌봄교실|방과후|어린이집"),
@@ -77,7 +80,7 @@ def pick(rows, have=None):
                     "분류체계": cls, "확장자": g("확장자(데이터포맷)").lower(), "수정일": g("수정일"),
                     "내려받기수": g("다운로드_활용신청건수") or "0", "이용허락범위": g("이용허락범위"),
                     "신청 구분": how_to_apply(kind, g("API 유형"), g("제공형태"), g("목록 URL")), "심의": g("심의 유형"),
-                    "이미 있음": have.get(pk, ""), "원천": g("목록 URL")})
+                    "이미 있음": "" if pk in OWN else have.get(pk, ""), "원천": g("목록 URL")})
     out.sort(key=lambda x: (x["순위"], x["유형"], -int(x["내려받기수"]) if x["내려받기수"].isdigit() else 0, x["pk"]))
     return out
 
