@@ -253,6 +253,7 @@ def _second(cells):
 ALL = re.compile(r"^(?:합\s*계|총\s*계|소\s*계|계|전\s*체)$")
 
 
+SEX = re.compile(r"^(?:남|여)(?:자|성|학생)?$")
 MEAN = re.compile(r"(?:학급|교실|교원|교사|\d\s*인)\s*당")
 
 
@@ -270,7 +271,21 @@ def sums(cols):
         if not whole and len(m) > 1:   # '일반학급 > 학생수 > 계' 와 '특수학급 > 학생수 > 계' 의 합은 '학생수 > 계'
             whole = [c for c, x in at.items() if c not in m and len(x) > 1 and set(x) <= set(rest)][:1]
         if whole and len(set(m + whole)) > 2:
-            got.append(list(dict.fromkeys(m + whole)))
+            got.append([c for c in dict.fromkeys(m) if c not in whole] + whole)   # 합계가 맨 뒤(pinned 가 그렇게 읽는다)
+    return got
+
+
+def flat_sums(rows, cols):
+    """제목이 한 줄인 표에서 합계 칸('계')과 그것을 나눈 칸들. 남과 여, 그리고 남은 칸 전부가 정말 더하면 맞는지 다 보이는 줄로 확인한다. [칸 이름 목록(마지막이 합계)]"""
+    got = []
+    for t in [c for c in cols if ALL.match(str(c).strip())]:
+        two = [c for c in cols if SEX.match(str(c).strip())]
+        rest = [c for c in cols if c not in two and not ALL.match(str(c).strip())]
+        for part in (two, rest):
+            seen = [[number(r.get(c)) for c in part + [t]] for r in rows]
+            seen = [v for v in seen if None not in v and v[-1]]
+            if len(part) > 1 and len(seen) > 2 and sum(sum(v[:-1]) == v[-1] for v in seen) >= len(seen) * 0.9:
+                got.append(part + [t])
     return got
 
 
@@ -335,6 +350,13 @@ def mask_small(rows, name=""):
                 if i is not None:
                     body[i][c] = HID
                     n += 1
+    near = groups + [[a, "!" + a, b] for b, a in pairs] + flat_sums(rows, [c for c in cc if LEVEL not in str(c)])
+    if near:   # 가린 칸이 둘이어도 '가림' 은 10 이상이라 계 11 이면 다른 하나가 1 로 나온다
+        rule = {"칸": list(dict.fromkeys(c for g in near for c in g if c in cc)), "묶음": near}
+        for i, r in enumerate(rows):
+            if any(r.get(c) == LOW for c in rule["칸"]):
+                (rows[i],), m = mask_listed([r], rule)
+                n += m
     return rows, n
 
 
@@ -346,9 +368,9 @@ def listed():
 
 def pinned(sets, span):
     """덧셈 묶음들로 가린 칸의 범위를 좁혀, 1~9 가운데 한 값으로 정해지는 칸을 찾는다. (그런 칸들, 값이 정해진 모든 칸들). sets 는 [칸 열쇠들(마지막이 합계)], span 은 {칸 열쇠: (작아도, 커도)}."""
-    span, more = dict(span), True
-    while more:
-        more = False
+    span, more, turn = dict(span), True, 0
+    while more and turn < 50:   # 원천의 덧셈이 안 맞으면 범위가 1씩 끝없이 밀린다
+        more, turn = False, turn + 1
         for g in sets:
             *part, t = g
             lo, hi = sum(span[k][0] for k in part), sum(span[k][1] for k in part)
@@ -392,28 +414,38 @@ def mask_listed(rows, rule):
     for g in sets:
         for k in g:
             has.setdefault(k, []).append(g)
-    more = True
-    while more:
-        more, span = False, {}
+
+    def look():
+        """(가린 칸들, 되짚히는 1~9, 값이 정해진 칸들). '가림' 은 10 이상인 것이 표만 봐도 보인다(1~9 는 모두 '<10')."""
+        span = {}
         for i, r in enumerate(rows):
             for c in cols:
                 v = number(r.get(c)) or 0
-                span[i, c] = (1, 9) if r.get(c) == LOW else (1, 10 ** 9) if r.get(c) == HID else (v, v)
+                span[i, c] = (1, 9) if r.get(c) == LOW else (10, 10 ** 9) if r.get(c) == HID else (v, v)
             span.update({(i, c): (0, 10 ** 9) for c in ghost})
-        hid = {k for k, (a, b) in span.items() if a != b}
         low, fixed = pinned(sets, span)
-        low = {k for k in low if k[1][0] != "?"}
+        return {k for k, (a, b) in span.items() if a != b}, {k for k in low if k[1][0] != "?"}, fixed
+    more, added = True, []
+    while more:
+        more = False
+        hid, low, fixed = look()
         for k in sorted(low & hid):
             at, seen = {k}, {k}
             while at:   # 그 칸이 든 묶음부터, 보이는 칸이 없으면 되짚히는 이웃 칸의 묶음으로
                 near = {x for y in at for g in has.get(y, []) for x in g} - seen
-                left = [(span[x][0], x) for x in near if x not in hid and span[x][0]]
+                left = [(number(rows[x[0]].get(x[1])), x) for x in near if x not in hid and number(rows[x[0]].get(x[1]))]
                 if left:
                     i, c = min(left)[1]
+                    added.append((i, c, rows[i][c]))
                     rows[i][c], more = HID, True
                     break
                 seen |= near
                 at = near & hid & fixed
+    if len(rows) == 1 and len(added) > 1 and not look()[1]:   # 여러 칸을 가렸으면 도로 보여도 되는 것을 큰 것부터 되돌린다
+        for i, c, v in sorted(added, key=lambda x: -number(x[2])):
+            rows[i][c] = v
+            if look()[1]:
+                rows[i][c] = HID
     for r in rows:
         if any(r.get(c) in (LOW, HID) for c in cols):
             for c in rule.get("함께", []):
