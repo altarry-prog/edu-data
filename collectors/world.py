@@ -706,6 +706,85 @@ def coord_cols(cols, rows):
     return out
 
 
+# 프랑스 학교 표의 학생 수 칸: '3eme_filles', '0105_..._garcons' 처럼 성별만 적혔거나 합격 등급별 수. effectif 라는 말이 없어 KID 가 놓친다(2026-12-30 수집 점검)
+FR_KID = re.compile(r"(?:^|_)(?:filles?|gar[cç]ons?)(?:_|$)|^dont_(?:femmes|hommes)$|^(?:nb|nombre_de)_mentions_|^nombre_soutenances", re.I)
+FR_SCHOOL = re.compile(r"etab|[ée]tablissement|(?:^|_)uai(?:_|$)|lyc[ée]e|coll[èe]ge|[ée]cole|patronyme", re.I)   # 나라와 시도 표는 둔다
+FR_KID_NOT = re.compile(r"taux|pour_?cent|pct|^part_|moyen|code|places?_|_lits_|valeur|^va_", re.I)
+_SEXES = (re.compile(r"fille|femme|女|girls|_f$", re.I), re.compile(r"gar[cç]on|homme|男|boys|_[gh]$", re.I))
+NOT_PART = re.compile(r"variation|^va_|valeur|gemiddeld|aandeel|categorie|percent|pour_?cent|taux|pct|moyen|average|率|%|時數|时数|year|ann[ée]e|年度|學分數", re.I)   # 우연히 더해 맞아도 사람 수가 아닌 칸
+WIDE = 260
+
+
+def links(cols, rows, watch):
+    """학생 수 칸(watch)이 든 덧셈 묶음을 값에서 찾는다: 두 칸의 합, 이어진 칸들의 합, 한 성별 칸들의 합. [[칸 번호..., 합계 칸 번호]]
+    합계와 나머지가 보이면 '<10' 이 한 값으로 나온다(남 '<10', 여 18, 계 19). 이름은 나라마다 달라서 다 보이는 줄에서 열에 아홉이 맞는지로 정한다."""
+    if not watch:
+        return []
+    read = lambda v: None if v in (clean.LOW, clean.HID) else clean.number(v) if re.search(r"\d", v) else 0  # noqa: E731  빈칸과 '...' 은 0 으로 본다
+    vals = [[read(v) for v in r] for r in rows if len(r) == len(cols)]
+    use = [i for i in range(len(cols)) if not NOT_PART.search(cols[i]) and (i in watch or sum(v[i] is not None for v in vals) > len(vals) * 0.3 and any(v[i] for v in vals))]
+    if not 3 <= len(use) <= WIDE:
+        return []
+    at = {t: [v for v in vals if v[t]] for t in use}
+    at = {t: v[::len(v) // 400 + 1] for t, v in at.items()}   # 앞줄이 옛 해뿐인 표가 있어 고르게 뽑는다
+
+    def true(part, t):
+        """다 보이는 줄에서 덧셈이 맞는 비율. 열에 아홉이 안 되면 0."""
+        n = good = 0
+        for v in at[t]:
+            x = [v[i] for i in part]
+            if None in x or sum(map(bool, x)) < 2:
+                continue
+            n, good = n + 1, good + (sum(x) == v[t])
+            if n >= 20 and good < n * 0.7:
+                return 0
+        return good / n if n >= 5 and good >= n * 0.9 else 0
+
+    got = {}
+    for t in use:
+        seen, tried = sorted(at[t], key=lambda v: (sum(v[i] is None for i in use), -sum(bool(v[i]) for i in use)))[:16], set()   # 가린 칸이 적고 값이 많은 줄에서 후보를 찾는다
+        for v in seen:   # 두 칸의 합
+            by = {}
+            for i in use:
+                if i != t and v[i]:
+                    by.setdefault(v[i], []).append(i)
+            for a in use:
+                if a != t and v[a]:
+                    for b in by.get(v[t] - v[a], []):
+                        if a < b and (a, b) not in tried and watch & {a, b, t}:
+                            tried.add((a, b))
+                            if ok := true((a, b), t):
+                                got[frozenset((a, b)), t] = ok
+        for only in (None, *_SEXES):   # 이어진 칸들의 합. 값이 0 인 칸이 끝에 붙으면 어디까지인지 모르므로 가장 긴 것과 짧은 것을 본다
+            line = [i for i in use if i != t and (only is None or only.search(cols[i]))]
+            for v in seen:
+                x = [v[i] for i in line]
+                for s in range(len(line)):
+                    if not x[s]:
+                        continue
+                    total, e = 0, s
+                    while e < len(line) and total < v[t] and x[e] is not None:
+                        total, e = total + x[e], e + 1
+                    if total != v[t] or e - s < 3:
+                        continue
+                    far = e
+                    while far < len(line) and x[far] == 0:
+                        far += 1
+                    near = s
+                    while near and x[near - 1] == 0:
+                        near -= 1
+                    for a, b in ((near, far), (s, far), (near, e), (s, e)):
+                        part = tuple(line[a:b])
+                        if part not in tried and watch & {*part, t}:
+                            tried.add(part)
+                            if ok := true(part, t):
+                                got[frozenset(part), t] = ok
+                                break
+    keep = [(p, t) for (p, t), ok in got.items()   # 칸이 더 붙어도 더 잘 맞지 않으면 짧은 것만, 더 잘 맞으면 긴 것만 둔다
+            if not any(u == t and (q < p and more >= ok or q > p and more > ok) for (q, u), more in got.items())]
+    return [[*sorted(p), t] for p, t in keep]
+
+
 def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, solos=()):
     """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다.
     gate(칸, 줄, 뺀 칸) 는 줄 하나가 무엇인지 보고, 올리면 안 되는 표면 Skip 을 낸다."""
@@ -745,6 +824,8 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, so
     if org and alt:
         near = any(ZH_SCHOOL.search(c) for c in cols)
         kid += [n for n, i in enumerate(keep) if n not in kid and (ZH_KID.search(cols[i]) or near and ZH_COUNT.search(cols[i])) and not ZH_KID_NOT.search(cols[i])]
+    if org and french and any(FR_SCHOOL.search(c) for c in cols):
+        kid += [n for n, i in enumerate(keep) if n not in kid and FR_KID.search(cols[i].strip()) and not FR_KID_NOT.search(cols[i])]
     home = [n for n, i in enumerate(keep) if SCHOOL.search(cols[i].strip())]
     more = [n for n, i in enumerate(keep) if home and n not in kid and SCHOOL_KID.search(cols[i].strip()) and not SCHOOL_NOT.search(cols[i])]
     if home and org:   # 칸 이름이 해(2009, 2010)뿐인 학교별 표: 100을 훌쩍 넘는 값이 있으면 출석률이 아니라 학생 수다
@@ -752,11 +833,16 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, so
         if any((small(r[keep[n]]) or 0) > 150 for r in first for n in years if keep[n] < len(r)):
             more += [n for n in years if n not in more]
     rate, pair = twins([cols[i] for i in keep], more)
+    shown = [cols[i] for i in keep]
+    after = list(itertools.islice(rd, 6000)) if kid or more else []   # 이미 가린 표를 다시 거를 때는 다 보이는 줄이 드물어 더 본다
+    sums = links(shown, [[r[i] if i < len(r) else "" for i in keep] for r in first + after if r], set(kid) | set(more))
+    spot = {f"c{n}": n for g in sums for n in g}   # 같은 이름의 칸이 둘일 수 있어 번호로 부른다
+    rule = {"칸": list(spot), "묶음": [[f"c{n}" for n in g] for g in sums]}
     out, lines, hid = io.BytesIO(), 0, 0
     with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9 if len(b) < 5e7 else 6) as g, io.TextIOWrapper(g, encoding="utf-8", newline="") as t:
         w = csv.writer(t)
         w.writerow([cols[i] for i in keep])
-        for r in itertools.chain(first, rd):
+        for r in itertools.chain(first, after, rd):
             if not r or (solo is not None and solo < len(r) and r[solo] == "Personne"):
                 continue
             if legal is not None and legal < len(r) and FR_SOLO.match(r[legal].strip()):
@@ -802,6 +888,14 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, so
                 for m in also:
                     r[m] = clean.HID
                 hid += len(low) + len(also)
+            if sums and any(r[n] == clean.LOW or r[n] == clean.HID for n in spot.values()):
+                (got,), m = clean.mask_listed([{c: r[n] for c, n in spot.items()}], rule)
+                for c, n in spot.items():
+                    r[n] = got[c]
+                hid += m
+                for *part, t in sums:   # 합계가 9 이하인데 '<10' 이 아홉 칸이면 모두 1 이다. 더 가릴 칸이 없어 합계를 덮는다
+                    if r[t] == clean.LOW and sum(r[n] == clean.LOW for n in part) >= 9:
+                        r[t] = clean.HID
             w.writerow(r)
             lines += 1
     if not lines:
