@@ -154,7 +154,7 @@ def one(c, out, http, today, put=release.put):
                 return st
             sha = hashlib.sha256(b).hexdigest()
             meta["원본 크기"] = len(b)
-            got, note = tables.read(b, c.get("확장자", ""))
+            got, note = tables.read(b, c.get("확장자", ""), yearbook.ONLY.get(c["pk"]))
             if not got:
                 if had_table(os.path.join(out, c["pk"])):   # 앞 판은 표였다. 덮으면 줄을 잃으므로 앞 판을 두고 실패로 적는다
                     st["비고"] = f"앞 판은 표였는데 이번 파일은 못 풂({note}), 앞 판을 둠"

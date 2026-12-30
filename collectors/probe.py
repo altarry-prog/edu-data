@@ -86,8 +86,8 @@ def look_file(url, get=fetch.portal_file):
     z = zipfile.ZipFile(io.BytesIO(b))
     pk = next((k for k in HEADS if f"/{k}/" in url), "")
     if pk:   # 풀어서 가려 보고 수만 찍는다. 못 풀면 제목 줄을 찍어 무엇이 바뀌었는지 본다
-        got, hold, hid = yearbook.fix(pk, b, tables.read(b)[0])
-        return out + [f"  {n}: {len(r)}줄, 가린 칸 {hid.get(n, 0)}, {hold.get(n, '올릴 수 있음')}" for n, r in got if n in hold or n in hid] + (heads(b) if hold else [])
+        got, hold, hid = yearbook.fix(pk, b, tables.read(b, "", yearbook.ONLY.get(pk))[0])
+        return out + [f"  {n}: {len(r)}줄, 가린 칸 {hid.get(n, 0)}, {hold.get(n, '올릴 수 있음')}" for n, r in got] + (heads(b) if hold else [])
     if "xl/workbook.xml" in z.namelist():   # 제목 줄을 잘못 찾는 엑셀: 제목으로 고른 줄과 그 위만. 사람 이름이 들 수 있는 아래 줄은 안 찍는다
         for name, t in tables._xlsx(z):
             fill = [sum(1 for c in r if c) for r in t[:6]]

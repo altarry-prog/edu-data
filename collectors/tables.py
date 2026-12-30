@@ -173,8 +173,8 @@ def zip_name(i):
     return i.filename if i.flag_bits & 0x800 or re.search(r"[가-힣]", i.filename) else i.filename.encode("cp437", "replace").decode("cp949", "replace")
 
 
-def read(b, ext=""):
-    """[(이름, [줄 사전])], 비고. 표로 못 풀면 빈 목록."""
+def read(b, ext="", pick=None):
+    """[(이름, [줄 사전])], 비고. 표로 못 풀면 빈 목록. pick 이 있으면 압축 속에서 그 규칙에 맞는 파일만 푼다."""
     if b[:4] == b"%PDF":
         return [], "pdf"
     if b[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
@@ -194,7 +194,7 @@ def read(b, ext=""):
         got = []
         for i in z.infolist():
             name = zip_name(i)
-            if re.search(r"\.(csv|xlsx)$", name, re.I) and len(got) < 30:
+            if re.search(r"\.(csv|xlsx)$", name, re.I) and len(got) < 30 and (not pick or pick.match(name.rsplit("/", 1)[-1])):
                 sub, _ = read(z.read(i), name.rsplit(".", 1)[-1].lower())
                 got += [(f"{name.rsplit('/', 1)[-1]} {n}", r) for n, r in sub]
     got = [(n, r) for n, r in got if r]

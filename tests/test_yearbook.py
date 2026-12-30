@@ -178,6 +178,19 @@ class Yearbook(unittest.TestCase):
         self.assertIn("2", [str(v) for r in got[6][1] for v in r.values()])
         self.assertEqual(got[6], tables.read(raw)[0][6])
 
+    def test_only_known_tables(self):
+        """압축의 차례가 바뀌거나 다른 학교급 표가 앞에 서른 개 넘게 있어도, 정한 표만 모두 푼다."""
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            for i in range(1, 35):
+                z.writestr(f"4-{i}.교원 변동 상황.xlsx", book([["구", "수"], ["가구", "1"]]))
+            with zipfile.ZipFile(io.BytesIO(special())) as s:
+                for n in reversed(s.namelist()):
+                    z.writestr(n, s.read(n))
+        got = tables.read(b.getvalue(), "", y.ONLY["3033532"])[0]
+        self.assertEqual({n.split(".")[0] for n, _ in got}, {"10-1", "10-3", "10-4", "10-5", "10-6", "10-7", "10-12"})
+        self.assertEqual(y.fix("3033532", b.getvalue(), got)[1], {})
+
     def test_missing_table_holds_all(self):
         raw = special()
         got, hold, _ = y.fix("3033532", raw, tables.read(raw)[0][1:])
