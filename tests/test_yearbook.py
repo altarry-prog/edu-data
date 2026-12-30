@@ -191,6 +191,12 @@ class Yearbook(unittest.TestCase):
         self.assertEqual({n.split(".")[0] for n, _ in got}, {"10-1", "10-3", "10-4", "10-5", "10-6", "10-7", "10-12"})
         self.assertEqual(y.fix("3033532", b.getvalue(), got)[1], {})
 
+    def test_unknown_row_holds(self):
+        """구 아래에 학교 이름 줄이 생기면 덧셈 관계를 모르므로 올리지 않는다."""
+        t = [["구 분", "", "합 계", "", "만 7세", ""], ["", "", "계", "여자", "계", "여자"], line("총계", 20, 10, 20, 10), line("가나학교", 20, 10, 20, 10)]
+        with self.assertRaises(y.Odd):
+            y.daegu([("10-3.연령별.xlsx 시트1", t)], "3033532")
+
     def test_missing_table_holds_all(self):
         raw = special()
         got, hold, _ = y.fix("3033532", raw, tables.read(raw)[0][1:])

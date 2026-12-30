@@ -165,23 +165,25 @@ def gyeonggi(sheets, pk):
     return got, cells
 
 
-def daegu_row(name):
+def daegu_row(no, name):
     """특수학교 표의 줄 이름 → 열쇠 짝."""
     if not name:
         return None
     for dim, pat in (("과정", r"(?:유치원|초등학교|중학교|고등학교|전공과)과정"), ("장애", r".+장애"), ("구", r"[가-힣]{1,4}[구군]")):
         if re.fullmatch(pat, name):
             return dim, name
-    return "직위", name
+    if no == "10-12" and re.search(r"교\(?원?\)?[장감]$|교사", name):
+        return "직위", name
+    raise Odd(f"모르는 줄 이름: {name[:20]}")   # 학교 이름처럼 구에 딸린 줄이면 덧셈 관계를 모르고 가리게 된다
 
 
 def daegu_col(no, mid):
     """표 번호와 제목 조각들(계와 성은 뗀 것) → 열쇠 짝들. 사람 수가 아니면 None."""
     one = lambda dim: [(dim, mid[0] if mid else "")]   # noqa: E731
-    if no == "10-1":     # 개황: 학생 수만
+    if no in ("10-1", "11-1"):     # 개황: 학생 수만
         if not mid or mid[0] != "학생수":
             return None
-        return [("무엇", "학생"), ("과정", mid[1] if len(mid) > 1 else "")]
+        return [("무엇", "학생" if no == "10-1" else "각종학교 학생"), ("과정", mid[1] if len(mid) > 1 else "")]
     if no == "10-3":
         return [("무엇", "학생")] + one("나이")
     if no == "10-5":
@@ -211,16 +213,18 @@ def daegu(sheets, pk):
             for path, v in vals:
                 mid, sex = split(path)
                 dims = None if unit == "학급수" else daegu_col(no, mid)
-                k = None if dims is None else key(*dims, daegu_row(who), ("설립", est), ("성", sex))
+                k = None if dims is None else key(*dims, daegu_row(no, who), ("설립", est), ("성", sex))
                 row.append((" > ".join(mid + ["여자" if sex else "계"]), k if k else v))
                 if k:
                     cells.append((k, count(v)))
             got.append((name, {"구분": who or "총계", "설립": est or "계", **({"단위": unit or "학생수"} if no == "10-4" else {})}, row))
+    if {n.split(".")[0] for n, _ in sheets} - {n.split(".")[0] for n, _, row in got if any(isinstance(k, frozenset) for _, k in row)}:
+        raise Odd("사람 수 칸을 하나도 못 찾은 표가 있음")
     return got, cells
 
 
 FIX = {"15077326": gyeonggi, "15077328": gyeonggi, "3033532": daegu}
-WANT = re.compile(r"(?:10-1|10-3|10-4|10-5|10-6|10-12)\.")   # 3033532 에서 사람 수가 구나 장애 갈래로 나뉜 표
+WANT = re.compile(r"(?:11-1|10-1|10-3|10-4|10-5|10-6|10-12)\.")   # 3033532 에서 사람 수가 구나 장애 갈래로 나뉜 표
 # 3033532 는 학교급마다 같은 꼴의 표가 든 큰 압축이고 해마다 차례가 바뀐다. 열어 보고 정한 표(특수학교 전부, 각종학교 개황과 시설)만 푼다.
 # 나머지에는 까닭별 교원 수나 작은 학생 수가 있을 수 있어, 볼 때까지 올리지 않는다.
 ONLY = {"3033532": re.compile(r"(?:10-(?:[1-9]|1\d|20)|11-(?:1|10|11|12|13))\.")}
@@ -246,7 +250,7 @@ def fix(pk, b, got):
         return got, {}, {}
     names = [n for n, _ in got if pk != "3033532" or WANT.match(n)]
     try:
-        if pk == "3033532" and len({n.split(".")[0] for n in names}) != 6:   # 하나라도 이름이 바뀌었으면 어느 표가 빠졌는지 모른다
+        if pk == "3033532" and len({n.split(".")[0] for n in names} - {"11-1"}) != 6:   # 하나라도 이름이 바뀌었으면 어느 표가 빠졌는지 모른다
             raise Odd("표 여섯이 다 있지 않음")
         sheets = [(n, t) for n, t in grids(b) if n in names]
         rows, cells = FIX[pk](sheets, pk)
