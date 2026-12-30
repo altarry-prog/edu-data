@@ -1082,6 +1082,32 @@ class KidCols(unittest.TestCase):
         rule = {"칸": ["여", "합"], "묶음": [["남", "여", "계"], ["여", "?합"]]}   # 이 표에 합계 칸이 없는 묶음은 보지 않는다
         self.assertEqual(clean.mask_listed([{"여": "3", "합": "12"}], rule)[0], [{"여": "<10", "합": "12"}])
 
+    def test_covered_is_ten_or_more(self):
+        """'가림' 은 늘 10 이상이다. 계가 11 이면 '<10' 이 1 로 나오므로 계도 가린다(2026-12-30)."""
+        f = lambda r, name="": clean.mask_small(r, name)[0]  # noqa: E731
+        k = [f"졸업자 > 합계 > {x}" for x in ("계", "남", "여")]   # 합계가 앞에 있는 표
+        self.assertEqual(list(f([{"학교명": "가", **dict(zip(k, ("11", "10", "1")))}])[0].values()), ["가", "가림", "가림", "<10"])
+        self.assertEqual(list(f([{"학교명": "가", **dict(zip(k, ("11", "가림", "<10")))}])[0].values()), ["가", "가림", "가림", "<10"])   # 이미 올린 표
+        self.assertEqual(f([{"학교명": "가", **dict(zip(k, ("25", "20", "5")))}])[0][k[0]], "25")   # 1~9 가 다 될 수 있으면 둔다
+        big = [{"학교명": "나", "남학생": str(n), "여학생": str(n), "계": str(2 * n)} for n in (20, 30, 40)]
+        self.assertEqual(f([{"학교명": "가", "남학생": "10", "여학생": "1", "계": "11"}] + big, "학생 현황")[0], {"학교명": "가", "남학생": "가림", "여학생": "<10", "계": "가림"})
+        off = [{**r, "계": "500"} for r in big]   # 더해서 맞지 않는 칸은 묶음으로 보지 않는다
+        self.assertEqual(clean.flat_sums(off, ["남학생", "여학생", "계"]), [])
+
+    def test_only_what_is_needed(self):
+        """특수학급 여학생 하나를 지키려고 학교 전체의 남녀까지 가리지는 않는다."""
+        n = {"남": ("200", "189", "11"), "여": ("189", "188", "1"), "계": ("389", "377", "12")}
+        r = {"학교명": "가"}
+        for x, (a, b, c) in n.items():
+            r.update({f"학생수 > {x}": a, f"학급 > 일반학급 > 학생수 > {x}": b, f"학급 > 특수학급 > 학생수 > {x}": c})
+        got = clean.mask_small([r])[0][0]
+        self.assertEqual((got["학급 > 특수학급 > 학생수 > 여"], got["학생수 > 계"], got["학생수 > 남"]), ("<10", "389", "200"))
+
+    def test_sums_that_do_not_add_up(self):
+        """원천의 덧셈이 안 맞아도 끝난다."""
+        s = {k: (10, 10 ** 9) for k in "abcd"}
+        clean.pinned([["a", "b", "c"], ["c", "d", "a"]], s)
+
     def test_autonomous_school_and_quota(self):
         """'자율고' 의 '율' 과 '정원내' 의 '정원' 때문에 학생 수 칸을 놓치지 않는다. 충원율과 학생정원은 그대로 둔다."""
         c = "중학교 진학 > 자율고 > 남"
