@@ -32,6 +32,7 @@ import release  # noqa: E402
 import spans  # noqa: E402
 import tables  # noqa: E402
 import unit  # noqa: E402
+import yearbook  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 STATE = ["pk", "유형", "갈래", "자료", "기관", "수정일", "이용조건", "상태", "건수", "가린 칸", "크기", "비고", "수집일", "원천", "판"]
@@ -142,7 +143,7 @@ def one(c, out, http, today, put=release.put):
         st["이용조건"] = "공공데이터포털 표준데이터(공공누리 제1유형 원칙, 기관별 확인)"
     meta = {"자료": c["자료"], "제공기관": c["기관"], "번호": c["pk"], "갈래": c["갈래"], "원천": c["원천"], "수집일": today, "기준일": c["수정일"],
             "이용조건": st["이용조건"] or "미확인"}
-    got, size, why, sha = [], 0, "", ""
+    got, size, why, sha, hold, sealed = [], 0, "", "", {}, {}
     if not st["이용조건"] or NO_DERIV.search(st["이용조건"]):
         st.update({"상태": "주소만", "비고": "이용조건이 변경금지이거나 비어 있어 정리본을 올리지 않음"})
     else:
@@ -159,6 +160,8 @@ def one(c, out, http, today, put=release.put):
                     st["비고"] = f"앞 판은 표였는데 이번 파일은 못 풂({note}), 앞 판을 둠"
                     return st
                 st.update({"상태": "표 아님", "비고": note})
+            else:
+                got, hold, sealed = yearbook.fix(c["pk"], b, got)
         else:
             rows, total = standard_rows(c["pk"], http)
             if not rows:
@@ -174,7 +177,8 @@ def one(c, out, http, today, put=release.put):
     lines, hid, parts, area = 0, 0, [], collections.Counter()
     for i, (name, rows) in enumerate(got, 1):
         good, gone, n, why = clean.clean(rows, c["pk"], c["자료"])
-        kind, why = unit.gate(c["pk"], i, good, gone, c["자료"], why)
+        kind, why = unit.gate(c["pk"], i, good, gone, c["자료"], why or hold.get(name, ""))
+        n += sealed.get(name, 0)
         part = {"표": name, "건수": len(rows), "줄 하나": kind, "뺀 칸": gone, "가린 칸": n}
         if why:
             part["정리본"] = "올리지 않음: " + why

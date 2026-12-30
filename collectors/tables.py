@@ -168,6 +168,11 @@ def delimiter(t):
     return "\t" if t.count("\t") > t.count(",") else ","
 
 
+def zip_name(i):
+    """압축 속 파일 이름. 옛 압축은 cp949 로 적혀 있다. 파이썬 판에 따라 이미 풀려서 오기도 한다."""
+    return i.filename if i.flag_bits & 0x800 or re.search(r"[가-힣]", i.filename) else i.filename.encode("cp437", "replace").decode("cp949", "replace")
+
+
 def read(b, ext=""):
     """[(이름, [줄 사전])], 비고. 표로 못 풀면 빈 목록."""
     if b[:4] == b"%PDF":
@@ -188,7 +193,7 @@ def read(b, ext=""):
     else:
         got = []
         for i in z.infolist():
-            name = i.filename if i.flag_bits & 0x800 else i.filename.encode("cp437", "replace").decode("cp949", "replace")
+            name = zip_name(i)
             if re.search(r"\.(csv|xlsx)$", name, re.I) and len(got) < 30:
                 sub, _ = read(z.read(i), name.rsplit(".", 1)[-1].lower())
                 got += [(f"{name.rsplit('/', 1)[-1]} {n}", r) for n, r in sub]
