@@ -77,6 +77,28 @@ class Build(unittest.TestCase):
         self.assertEqual(d["합"]["전국"]["학교"]["초등학교"]["공립"], 3)       # 지역 모르는 학교도 전국 합에는 들어감
         self.assertEqual(d["지역을 정하지 못한 줄"], {"학교": 1})
 
+    def test_own_standard_data(self):
+        """edu-data 가 받은 표준데이터가 있으면 그것을, 큰 표는 Release 주소에서 읽는다. 덜 받은 판이면 앞 판을 둔다."""
+        def put(pk, body, **m):
+            at = os.path.join(self.root, "data", "portal", pk)
+            os.makedirs(at, exist_ok=True)
+            with open(os.path.join(at, "meta.json"), "w", encoding="utf-8") as f:
+                json.dump({"자료": "학교 위치", "원천": "https://www.data.go.kr/data/%s/standard.do" % pk, "상태": "성공", "표": [{"파일": "1.csv.gz"}], **m}, f)
+            with open(os.path.join(at, "1.csv.gz"), "wb") as f:
+                f.write(body)
+        far = "https://github.com/altarry-prog/edu-data/releases/download/portal-0/15013110_1.csv.gz"
+        put(B.SCHOOL, c(school("바초", "경기도 부천시 1"), school("사초", "경기도 부천시 2")))
+        put(B.LECTURE, b"", 표=[{"파일": far}])
+        lec = c({"EDC_START_DAY": "2026-03-01", "EDC_RDNMADR": "경기도 부천시 1", "INSTT_NM": "가"})
+        self.assertEqual(self.go(lambda r, p: lec if p == far else get(r, p)), [])
+        d = self.read("regions.json")
+        b = next(x for x in d["시군구"] if x["시군구"] == "부천시")
+        self.assertEqual((b["학교"]["초등학교"]["공립"], b["강좌"], sum(b["평생시설"].values())), (2, 1, 1))
+        self.assertIn("https://github.com/altarry-prog/edu-data/tree/main/data/portal/15021148", [s["정리본"] for s in d["원천"]])
+        put(B.SCHOOL, c(school("바초", "경기도 부천시 1")), 상태="일부")
+        self.assertEqual(self.go(lambda r, p: lec if p == far else get(r, p), "2026-12-24"), ["지역"])
+        self.assertEqual(self.read("regions.json"), d)
+
     def test_renamed_reporter_counted_once(self):
         a = {"INSTT_NM": "광주광역시교육청", "LCTRE_NM": "가", "EDC_START_DAY": "1", "EDC_START_TIME": "9"}
         rows = [a, {**a, "INSTT_NM": "전남광주통합특별시교육청"}, {**a, "INSTT_NM": "전라남도교육청", "LCTRE_NM": "나"}, {**a, "INSTT_NM": "전라남도 광양시"}, {**a, "INSTT_NM": "경기도 부천시"}]

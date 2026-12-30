@@ -164,6 +164,9 @@ def one(c, out, http, today, put=release.put):
             if not rows:
                 st["비고"] = "원천 0건"
                 return st
+            if len(rows) < total and had_table(os.path.join(out, c["pk"])):   # 덜 받은 것으로 앞 판을 덮지 않는다
+                st["비고"] = f"{total}줄 가운데 {len(rows)}줄만 받음, 앞 판을 둠"
+                return st
             got = [("표", rows)]
     tmp, final = os.path.join(out, "." + c["pk"]), os.path.join(out, c["pk"])
     shutil.rmtree(tmp, ignore_errors=True)

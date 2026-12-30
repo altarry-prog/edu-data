@@ -1,8 +1,10 @@
 """원천이 Actions 에서 열리는지 본다(키 값은 찍지 않고 있는지만 본다). 사용: python3 collectors/probe.py [주소 파일]
 
 공공데이터포털 파일데이터 주소는 파일까지 받아 생김새만 찍는다(첫 바이트, 압축 속 이름, 앞 두 줄의 꼴). 글자는 가려서 값은 로그에 남지 않는다.
+표준데이터 주소(standard.do)는 끝까지 받아 줄 수와 칸 이름만 찍는다.
 """
 import io
+import json
 import os
 import re
 import sys
@@ -12,7 +14,9 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean  # noqa: E402
 import fetch  # noqa: E402
+import portal_files  # noqa: E402
 import tables  # noqa: E402
+import unit  # noqa: E402
 import world  # noqa: E402
 
 URLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "catalog", "probe_urls.txt")
@@ -79,6 +83,22 @@ def look_file(url, get=fetch.portal_file):
     return out
 
 
+def look_standard(url, http=fetch.http):
+    """표준데이터: 끝까지 받아 줄 수, 올릴 칸과 뺀 칸만 찍는다. 값은 찍지 않는다."""
+    pk = re.search(r"/data/(\d+)/", url)[1]
+    try:
+        with open(os.path.join(portal_files.ROOT, "catalog", "edu_catalog.csv"), encoding="utf-8-sig") as f:
+            name = next((r["자료"] for r in portal_files.csv.DictReader(f) if r["pk"] == pk), "")
+        rows, total = portal_files.standard_rows(pk, http)
+        good, gone, n, why = clean.clean(rows, pk, name)
+        kind, why = unit.gate(pk, 1, good, gone, name, why)
+    except Exception as e:  # noqa: BLE001
+        return f"못 받음 {type(e).__name__}: {str(e)[:120]}"
+    gz = [sum("지움]" in str(r.get(c) or "") for r in good) for c in (good[0] if good else {})]
+    return json.dumps({"자료": name, "원천 줄": total, "받은 줄": len(rows), "올릴 줄": len(good), "줄 하나": kind, "안 올릴 까닭": why, "가린 칸": n, "뺀 칸": gone,
+                       "올릴 칸(지운 곳 수)": dict(zip(good[0] if good else {}, gz))}, ensure_ascii=False)
+
+
 def main(path=URLS):
     for k in KEYS:
         print(f"키 {k}: {'있음' if os.environ.get(k) else '없음'}")
@@ -89,6 +109,8 @@ def main(path=URLS):
     for u in (x.strip() for x in open(path, encoding="utf-8")):
         if u and not u.startswith("#"):
             print(u, "→", look(u), flush=True)
+            if "data.go.kr/data/" in u and u.endswith("standard.do"):
+                print(look_standard(u), flush=True)
             if "data.go.kr/data/" in u and "fileData" in u:
                 print("\n".join(look_file(u)), flush=True)
 

@@ -1,6 +1,7 @@
 """교육 데이터 사이트(docs/)가 읽는 자료를 만든다. 키 없음, 새로 수집하지 않음(이미 받은 공개 자료만 읽음).
 
-- 읽는 것: 이 저장소 data/, catalog/ 와 문화 쪽 공개 저장소(gov-lib-data, culture-standard)의 정리본
+- 읽는 것: 이 저장소 data/, catalog/ 와 문화 쪽 공개 저장소(gov-lib-data)의 정리본
+- 학교 위치, 평생교육시설, 평생학습 강좌, 폐교 표준데이터는 이 저장소가 포털에서 직접 받은 것(data/portal/<번호>)을 읽는다
 - 만드는 것: docs/data/
     regions.json        시군구, 시도, 전국의 숫자(인구, 학교, 사서교사, 평생학습, 폐교)
     schools/<시도>.json  학교 목록(이름, 학교급, 설립, 시군구, 교육지원청)과 폐교 목록
@@ -27,6 +28,9 @@ import urllib.request
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 RAW = "https://raw.githubusercontent.com/altarry-prog/"
 GOV, STD = "gov-lib-data", "culture-standard"
+# 표준데이터 번호 → 문화 쪽 폴더. culture-standard 가 비공개라 이 저장소가 직접 받는다(2026-12-29 팀장 결정)
+SCHOOL, FACILITY, LECTURE, CLOSED = "15021148", "15107727", "15013110", "15107729"
+OWN = {SCHOOL: "school-location", FACILITY: "lifelong-facility", LECTURE: "lifelong-lecture", CLOSED: "closed-school"}
 POP = [("2022-12", "by_sigungu_202212.csv"), ("2023-12", "by_sigungu_202312.csv"), ("2024-12", "by_sigungu_202412.csv"), ("2025-12", "by_sigungu_202512.csv")]
 MERGED = {"광주광역시": "전남광주통합특별시", "전라남도": "전남광주통합특별시", "강원도": "강원특별자치도", "전라북도": "전북특별자치도"}
 MOVED = {("경상북도", "군위군"): ("대구광역시", "군위군")}   # 2023년 7월 편입
@@ -56,12 +60,13 @@ PLAN = [("공공데이터포털 교육 파일과 표준데이터", "전체", "ht
 
 
 def fetch(repo, path, local=None, tries=4, wait=5):
-    if local:
+    url = path if path.startswith("https://") else RAW + repo + "/main/" + urllib.parse.quote(path)
+    if local and url != path:
         with open(os.path.join(local, repo, path), "rb") as f:
             return f.read()
     for i in range(tries):
         try:
-            with urllib.request.urlopen(RAW + repo + "/main/" + urllib.parse.quote(path), timeout=90) as r:
+            with urllib.request.urlopen(url, timeout=90) as r:
                 return r.read()
         except Exception:  # noqa: BLE001
             if i == tries - 1:
@@ -72,6 +77,23 @@ def fetch(repo, path, local=None, tries=4, wait=5):
 def table(b):
     b = gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
     return list(csv.DictReader(io.StringIO(b.decode("utf-8-sig"), newline="")))
+
+
+def standard(root, pk, get):
+    """표준데이터 하나: (줄들, meta, 정리본 주소). 아직 안 받았으면 문화 쪽 사본을 읽는다(--local 로 볼 때만 열린다). 덜 받은 판은 쓰지 않는다."""
+    m = load_json(os.path.join(root, "data", "portal", pk, "meta.json"))
+    if not m:
+        d = "data/" + OWN[pk]
+        return table(get(STD, d + "/latest.csv.gz")), json.loads(get(STD, d + "/meta.json")), here(STD, d)
+    if m["상태"] != "성공":
+        raise ValueError(f"{pk} 상태가 {m['상태']}")
+    f = m["표"][0]["파일"]
+    if f.startswith("https://"):   # 큰 표는 Release 에 있다
+        b = get("edu-data", f)
+    else:
+        with open(os.path.join(root, "data", "portal", pk, f), "rb") as h:
+            b = h.read()
+    return table(b), m, here("edu-data", "data/portal/" + pk)
 
 
 def num(v):
@@ -119,7 +141,7 @@ def blank():
             "평생시설": {}, "시설 상태 모름": 0, "강좌": 0, "폐교": {}}
 
 
-def regions(get):
+def regions(get, root=ROOT):
     """시군구 숫자. 돌려주는 것: (regions.json 내용, 시도별 학교 목록)"""
     now = table(get(GOV, "data/population/by_sigungu.csv"))
     ym = now[0]["statsYm"]
@@ -150,7 +172,8 @@ def regions(get):
                 box["인구"][day] = [a + b for a, b in zip(box["인구"].get(day, [0, 0, 0]), v)]
 
     lists = {s: {"학교": [], "폐교": []} for s in sidos}
-    sch = table(get(STD, "data/school-location/latest.csv.gz"))
+    std = {pk: standard(root, pk, get) for pk in OWN}
+    sch = std[SCHOOL][0]
     for r in sch:
         p = by_address(r, ("RDNMADR", "LNMADR"), known)
         if r["OPER_STTUS"] != "운영" or r["SCHOOL_SE"] not in LEVELS or r["FOND_TYPE"] not in OWNERS:
@@ -173,7 +196,7 @@ def regions(get):
                 b["사서"][k] += v
 
     twice = {}
-    fac, twice["평생교육시설"] = current(table(get(STD, "data/lifelong-facility/latest.csv.gz")))
+    fac, twice["평생교육시설"] = current(std[FACILITY][0])
     fac = [r for r in fac if r["REG_STTS_SE_NM"].strip() not in ("폐원", "휴원")]
     for r in fac:
         p = by_address(r, ("LCTN_ROAD_NM_ADDR", "LCTN_LOTNO_ADDR"), known)
@@ -187,14 +210,14 @@ def regions(get):
             b["시설 상태 모름"] += u
         add(p, "평생교육시설", facility)
 
-    lec, _ = current(table(get(STD, "data/lifelong-lecture/latest.csv.gz")), ("LCTRE_NM", "EDC_START_DAY", "EDC_START_TIME"))
+    lec, _ = current(std[LECTURE][0], ("LCTRE_NM", "EDC_START_DAY", "EDC_START_TIME"))
     year = collections.Counter(r["EDC_START_DAY"][:4] for r in lec).most_common(1)[0][0]   # 신고가 가장 많은 해(해가 바뀐 직후 0이 되지 않게)
     lec = [r for r in lec if r["EDC_START_DAY"][:4] == year]
     for r in lec:
         p = by_address(r, ("EDC_RDNMADR", "INSTT_NM"), known)
         add(p, "평생학습 강좌", lambda b: b.update({"강좌": b["강좌"] + 1}))
 
-    closed, twice["폐교"] = current(table(get(STD, "data/closed-school/latest.csv.gz")))
+    closed, twice["폐교"] = current(std[CLOSED][0])
     for r in closed:
         p = by_address(r, ("RDNMADR", "LNMADR"), known)
         if not p[1]:
@@ -208,12 +231,11 @@ def regions(get):
         x["폐교"].sort(key=lambda r: (r[0], -num(r[3]), r[1]))
 
     src = []
-    for repo, d, what in [(GOV, "population", "인구"), (STD, "school-location", "학교 수와 학교 목록"), (GOV, "schoollib-teachers", "사서교사"),
-                          (STD, "lifelong-facility", "평생교육시설"), (STD, "lifelong-lecture", "평생학습 강좌"), (STD, "closed-school", "폐교")]:
-        m = json.loads(get(repo, f"data/{d}/meta.json"))
+    for d, what in [("population", "인구"), (SCHOOL, "학교 수와 학교 목록"), ("schoollib-teachers", "사서교사"), (FACILITY, "평생교육시설"), (LECTURE, "평생학습 강좌"), (CLOSED, "폐교")]:
+        m, at = std[d][1:] if d in std else (json.loads(get(GOV, f"data/{d}/meta.json")), here(GOV, "data/" + d))
         url = m.get("원천주소") or m.get("원천", "")
         src.append({"쓴 곳": what, "자료": m.get("자료", ""), "원천": url, "수집일": m.get("수집일", ""), "이용조건": m.get("이용조건", ""),
-                    "정리본": f"https://github.com/altarry-prog/{repo}/tree/main/data/{d}"})
+                    "정리본": at})
     days = {"학교": max(r["REFERENCE_DATE"] for r in sch), "평생시설": [min(r["CRTR_YMD"] for r in fac), max(r["CRTR_YMD"] for r in fac)],
             "강좌": year, "폐교": [min(r["CRTR_YMD"] for r in closed), max(r["CRTR_YMD"] for r in closed)], "사서": teach[0]["기준일"]}
     data = {"기준일": days, "인구 시점": [d for d, _ in series], "원천": src, "지역을 정하지 못한 줄": dict(lost), "옛 이름으로 또 올라와 뺀 줄": twice,
@@ -362,7 +384,7 @@ def build(root=ROOT, get=fetch, today=None, log=print):
             log(f"::warning::{name} 못 만듦, 앞 판을 그대로 둠: {type(e).__name__}: {str(e)[:200]}")
 
     def area():
-        data, lists = regions(get)
+        data, lists = regions(get, root)
         yield "regions.json", data
         for s, v in lists.items():
             yield f"schools/{s}.json", v

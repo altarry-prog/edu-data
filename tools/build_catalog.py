@@ -591,6 +591,7 @@ def fallen(old, new):
 def build(root, repos, private="", today=None, log=print):
     today = today or (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=9)).date().isoformat()
     cat = os.path.join(root, "catalog")
+    local = lambda repo, path: S.fetch(repo, path, repos)  # noqa: E731
     codes = {(r["시도"], r["시군구"]): r["시군구코드"] for r in read(os.path.join(repos, S.GOV, "data", "codes", "sigungu.csv"))}
     short = set(SIDO) | set(SIDO.values()) | {k[0] for k in codes}
     places = [("시군구", {k[1] for k in codes} | {k[1].split()[-1] for k in codes}), ("시도", short)]
@@ -599,12 +600,12 @@ def build(root, repos, private="", today=None, log=print):
     index = portal_rows(root, places) + world_rows(root) + culture_rows(repos, places)
     shut_repos(copies(index, S.load_json(row_unit.RULES)))
     cmp_ = compare(root, index)
-    schools = school_region(read(os.path.join(repos, S.STD, "data", "school-location", "latest.csv.gz")), codes)
+    schools = school_region(S.standard(root, S.SCHOOL, local)[0], codes)
     meal = [r for f in sorted(glob.glob(os.path.join(root, "data", "portal", "15048978", "[0-9]*.csv.gz"))) for r in read(f)]
     add_disclosure_code(schools, meal, codes)
-    items = closed_source(read(os.path.join(repos, S.STD, "data", "closed-school", "latest.csv.gz")), "", "전국폐교재산 표준데이터 15107729", codes)
+    items = closed_source(S.standard(root, S.CLOSED, local)[0], "", "전국폐교재산 표준데이터 15107729", codes)
     for r in index:
-        if r["저장소"] == "edu-data" and re.search("폐교", r["이름"]) and "대학" not in r["이름"]:
+        if r["저장소"] == "edu-data" and re.search("폐교", r["이름"]) and "대학" not in r["이름"] and not r["폴더"].endswith(S.CLOSED):   # 폐교 표준데이터는 위에서 읽었다
             for f in sorted(glob.glob(os.path.join(root, r["폴더"], "[0-9]*.csv.gz"))):
                 items += closed_source(read(f), r["기관"], f"{r['기관'].split()[-1]} {os.path.basename(r['폴더'])}", codes)
     closed, offices = school_closed(items, codes), office_region(schools)

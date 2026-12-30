@@ -42,6 +42,8 @@ class Catalog(unittest.TestCase):
         self.assertEqual([x["pk"] for x in got], ["12", "11"])
         self.assertEqual(got[1]["이미 있음"], "culture-files data/11")
         self.assertNotIn("032-000-0000", str(got))
+        own = catalog.pick([{**ROW, "목록명": "전국초중등학교위치표준데이터", "목록 URL": "https://www.data.go.kr/data/15021148/standard.do"}], {"15021148": "culture-standard data/school-location"})
+        self.assertEqual(own[0]["이미 있음"], "")   # 문화 쪽 저장소가 비공개라 직접 받는다
 
     def test_empty_keeps_old(self):
         old = catalog.fetch.portal_file
@@ -196,6 +198,16 @@ class Clean(unittest.TestCase):
         self.assertEqual(clean.region({"도로명주소": "(14500) 경기도 부천시 원미구 1"}), ("경기도", "부천시"))
         self.assertEqual(clean.region({"시도명": "경기", "시군구명": "부천시"}), ("경기도", "부천시"))
         self.assertEqual(clean.region({"이름": "가"}), ("", ""))
+        self.assertEqual(clean.region({"CTPV_NM": "전남광주통합특별시", "SGG_NM": "광양시"}), ("전남광주통합특별시", "광양시"))
+        self.assertEqual(clean.region({"RDNMADR": "전남광주통합특별시 동구 1"})[0], "전남광주통합특별시")
+
+    def test_standard_data_people(self):
+        got, gone, *_ = clean.clean([{"LCTRE_NM": "홍길동 작가 초청", "INSTRCTR_NM": "홍길동", "LCTRE_CO": "강사 홍길동 이력", "OPER_PHONE_NUMBER": "1", "EDC_PLACE": "정보화 교육장"},
+                                     {"LCTRE_NM": "전자책 작가 되기, 작가 김길동", "INSTRCTR_NM": "", "LCTRE_CO": "", "OPER_PHONE_NUMBER": "", "EDC_PLACE": ""}], "15013110", "전국평생학습강좌표준데이터")
+        self.assertEqual(got, [{"LCTRE_NM": "[이름 지움] 작가 초청", "EDC_PLACE": "정보화 교육장"}, {"LCTRE_NM": "전자책 작가 되기, 작가 [이름 지움]", "EDC_PLACE": ""}])
+        self.assertEqual(sorted(gone), ["INSTRCTR_NM", "LCTRE_CO", "OPER_PHONE_NUMBER"])
+        got, gone, *_ = clean.clean([{"CLS_CO_NM": "거진초 송정분교장", "PIC_TELNO": "1", "FNDR_NM": "홍길동", "LATITUDE": "37.1", "LONGITUDE": "127.1"}], "1", "전국폐교재산기본정보표준데이터")
+        self.assertEqual(got, [{"CLS_CO_NM": "거진초 송정분교장"}])
 
 
 def zipped(files):
@@ -439,6 +451,17 @@ class Files(unittest.TestCase):
                 return json.dumps({"totalCount": 2, "tableVO": {"colNmList": "SCHUL_NM,위도", "svcTableNm": "t"}}).encode()
             return json.dumps([{"SCHUL_NM": "가", "위도": "37.1"}, {"SCHUL_NM": "나", "위도": "37.2"}]).encode()
         self.assertEqual(len(pf.standard_rows("9", http)[0]), 2)
+
+    def test_standard_cut_keeps_old(self):
+        rows = [{"SCHUL_NM": "가초", "위도": "37.1"}, {"SCHUL_NM": "나초", "위도": "37.2"}]
+        send = lambda n: lambda url, data=None, **_: json.dumps({"totalCount": 2, "tableVO": {"colNmList": "SCHUL_NM,위도", "svcTableNm": "t"}} if "columList" in url else rows[:n]).encode()  # noqa: E731
+        c = {"pk": "9", "유형": "STD", "갈래": "학교 기본", "자료": "전국학교표준데이터", "기관": "가", "수정일": "2026-12-01", "이용허락범위": "", "원천": "https://www.data.go.kr/data/9/standard.do"}
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(pf.one(c, d, send(2), "2026-12-30")["상태"], "성공")
+            st = pf.one(c, d, send(1), "2027-01-30")
+            self.assertEqual((st["상태"], st["비고"]), ("실패", "2줄 가운데 1줄만 받음, 앞 판을 둠"))
+            with open(os.path.join(d, "9", "meta.json"), encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["건수"], 2)
 
 
 class Http(unittest.TestCase):

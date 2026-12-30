@@ -26,3 +26,7 @@ https://www.lofin365.go.kr/
 https://www.schoolzone.emac.kr/
 https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets?limit=2&order_by=dataset_id&select=dataset_id
 https://data.enseignementsup-recherche.gouv.fr/api/explore/v2.1/catalog/datasets?limit=2&order_by=dataset_id&select=dataset_id
+https://www.data.go.kr/data/15021148/standard.do
+https://www.data.go.kr/data/15107727/standard.do
+https://www.data.go.kr/data/15013110/standard.do
+https://www.data.go.kr/data/15107729/standard.do

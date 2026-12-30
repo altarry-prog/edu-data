@@ -233,6 +233,8 @@ class Build(unittest.TestCase):
             put(t, "culture-files/data/3/latest.csv.gz", [{"시군구": "부천시"}])
             put(t, "culture-standard/data/school-location/latest.csv.gz", [std("B1", "가초등학교", "경기도 부천시 길 1")])
             put(t, "culture-standard/data/closed-school/latest.csv.gz", [{"CLS_CO_NM": "나초등학교", "CLS_CO_YR": "2001", "RDNMADR": "경기도 부천시 길", "SCHL_RK_SE_NM": "초등학교"}])
+            for d in ("school-location", "closed-school"):
+                put(t, f"culture-standard/data/{d}/meta.json", obj={"자료": d})
             meta = K.build(root, t, today="2026-12-24", log=lambda *a: None)
             self.assertEqual(meta["색인"]["저장소별"], {"edu-data": 1, "culture-files": 1})   # 비공개 저장소는 싣지 않는다
             self.assertEqual({r["번호"]: r["받음 여부"] for r in K.read(os.path.join(root, "catalog/compare.csv"))}, {"1": "받음", "2": "안 받음", "3": "문화 쪽에 있음", "4": "아직", "5": "아직"})

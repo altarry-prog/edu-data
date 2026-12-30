@@ -13,7 +13,7 @@ import personal  # noqa: E402
 
 CONTACT = r"tel|tlphn|tlno|phone|fax|전화|팩스|연락처|contact|e-?mail|이메일|메일주소"
 COORD = r"위도|경도|좌표|^lat|^lon|^lng|latitude|longitude|mapx|mapy|crdnt|wgs84|^x$|^y$|_x$|_y$|_lat$|_lon$"
-PERSON = r"대표자|설립자(명|성명)|담당자|관리자명|성명|작성자|등록자|신청자|원장명|교장명|학교장|관장명|강사|교수명|학생명|학번|수험번호|저자명|rprsv|charger|owner|책임자|게시자|질문자|답변자|신청인$|신청자"
+PERSON = r"대표자|설립자(명|성명)|담당자|관리자명|성명|작성자|등록자|신청자|원장명|교장명|학교장|관장명|강사|instrctr|교수명|학생명|학번|수험번호|저자명|rprsv|charger|owner|책임자|게시자|질문자|답변자|신청인$|신청자"
 POST = r"게시(?:물|글)?\s*내용|본문|댓글|답변"   # 게시글 본문에는 담당자 이름과 전화가 섞여 있다
 DROP = re.compile(f"{CONTACT}|{COORD}|{PERSON}|{POST}", re.I)
 PEOPLE = re.compile(r"묻고\s*답하기|질의\s*응답|민원|댓글|이용자별|회원\s*정보|신청자|신청\s*정보|참여자\s*(?:명단|정보)|상담\s*(?:신청|내역|글)|익명\s*신고")
@@ -107,7 +107,7 @@ NOT_NAME = re.compile(r"선생님|선생의|(?:으로|에게|에서|부터|까�
 # 끊어 읽기가 틀린 것: '고등학교장' 은 '고등학' + '교장' 이 아니고 '한국불교사' 는 '한국불' + '교사' 가 아니다. '정보화교육장' 은 자리 이름이다
 WRONG_CUT = re.compile(r"고등학|국민학|소속학|우리학|(?:한국|조선)[불유선외종]|정치외|정보화")
 _LEAVE = r"취임|부임|이임|퇴임|정년|승진|전보|발령|퇴직"
-SCHOOL_COL = re.compile(r"학교\s*명|폐교\s*명|기관\s*명|주소|소재지|SCHUL|ROAD_?NM|ADDR", re.I)
+SCHOOL_COL = re.compile(r"학교\s*명|폐교\s*명|기관\s*명|주소|소재지|SCHUL|SCHOOL_NM|CLS_CO_NM|ROAD_?NM|ADDR", re.I)
 BRANCH_AFTER = re.compile(r"\s*(?:\d+\s*학급|학급|본교|병설|개교|인가|설립|설치|신설|폐교|폐지|통합|통폐합|편입|편성|승격|격하|분리|학생|학교급식|운동장|화장실|포함|방과후|입학|\S{2,4}(?:국민|초등)학교로)")
 BUILDING = re.compile(r"\s*\(?(?:신축|증축|증개축|개축|철거|설치|리모델링|대수선|개보수|\d\s*동)")
 
@@ -134,6 +134,8 @@ def not_person(v, m, col=""):
         return False
     if b.strip(" (") == "교사" and BUILDING.match(after):
         return True
+    if w == "정보화" and b.strip() == "교육장":
+        return True
     if b[0] in " (\n\r\t":
         return False
     if WRONG_CUT.fullmatch(w):
@@ -156,7 +158,10 @@ JOSA_COL = re.compile(r"도서|교재|서명|저자|연혁|저작|작품")
 _JOSA_ROLE = rf"(?:{_ROLE}|작가|박사|대표|감독|화백|시인|기자|아나운서|명인|명장|변호사|셰프|씨)"
 _JOSA = r"(?:으로|에게서|에게|께서|께|이랑|이라|이신|이자|이며|이|가|을|를|은|는|의|과|와|도|로|랑|만|님)"
 JOSA_NAME = re.compile(rf"(?<![가-힣])(?P<n>[가-힣]{{3}})(?P<r>\s*{_JOSA_ROLE}(?:님)?{_JOSA})(?![가-힣]{{2}})")
-JOSA_NOT = re.compile(r"[된한의인는할던년적을를와과대째로해하]$|^(?:고등학|초등학|유치원|지역|현장|방문|여성|남성|선배|주민|우리)|^(?:한국어|지구촌|심리학|이야기|최연소)$|"
+# 조사 없이 '홍길동 작가', '작가 홍길동' 으로 끝나는 강좌 이름(2026-12-30)
+_CALL = r"(?:작가|시인|박사|화백|아나운서|기자|변호사|셰프)"
+CALL_NAME = re.compile(rf"(?<![가-힣])(?P<n>[가-힣]{{3}})(?P<r>\s*{_CALL})(?![가-힣])|(?P<a>(?<![가-힣]){_CALL}\s+)(?P<m>[가-힣]{{3}})(?![가-힣])")
+JOSA_NOT = re.compile(r"[된한의인는할던년적을를와과대째로해하]$|^(?:고등학|초등학|유치원|지역|현장|방문|여성|남성|선배|주민|우리)|^(?:한국어|지구촌|심리학|이야기|최연소|전자책|방과후|하반기|상반기|공모전|그림책)$|"
                       r"^(?:윤동주|김홍도|신윤복|조광조|정약용|이순신|안중근|유관순|방정환|김소월|한용운|이육사|정지용|강세황|박병선|신사임|이상화|김유정|박경리|이중섭|박수근|백남준|안창호|이승만|장영실|허난설|김정희|이효석|현진건|정몽주|이성계)$")   # 돌아가신 분
 
 
@@ -174,7 +179,13 @@ def scrub_josa(v, col=""):
         if not personal.is_name(w) or NOT_NAME.search(w) or JOSA_NOT.search(w) or WRONG_CUT.fullmatch(w) or (w.endswith("분") and m["r"].startswith("교장")):
             return m[0]
         return personal.GONE + m["r"]
-    return JOSA_NAME.sub(sub, v)
+
+    def call(m):
+        w = m["n"] or m["m"]
+        if not personal.is_name(w) or NOT_NAME.search(w) or JOSA_NOT.search(w) or WRONG_CUT.fullmatch(w):
+            return m[0]
+        return (m["a"] or "") + personal.GONE + (m["r"] or "")
+    return CALL_NAME.sub(call, JOSA_NAME.sub(sub, v))
 
 
 def scrub_names(v, col=""):
@@ -492,11 +503,11 @@ def clean(rows, pk, name=""):
     return out, [c for c in cols if c not in keep or c in gone], n, ""
 
 
-SIDO = {"서울": "서울특별시", "부산": "부산광역시", "대구": "대구광역시", "인천": "인천광역시", "광주": "광주광역시", "대전": "대전광역시",
+SIDO = {"전남광주": "전남광주통합특별시", "서울": "서울특별시", "부산": "부산광역시", "대구": "대구광역시", "인천": "인천광역시", "광주": "광주광역시", "대전": "대전광역시",
         "울산": "울산광역시", "세종": "세종특별자치시", "경기": "경기도", "강원": "강원특별자치도", "충북": "충청북도", "충남": "충청남도",
         "전북": "전북특별자치도", "전남": "전라남도", "경북": "경상북도", "경남": "경상남도", "제주": "제주특별자치도"}
-SIDO_COL = re.compile(r"^(?:시도|시도명|광역시도|ctprvnnm|시도교육청명?)$", re.I)
-SGG_COL = re.compile(r"^(?:시군구|시군구명|시군|시군명|구군|signgunm)$", re.I)
+SIDO_COL = re.compile(r"^(?:시도|시도명|광역시도|ctprvnnm|ctpv_?nm|시도교육청명?)$", re.I)
+SGG_COL = re.compile(r"^(?:시군구|시군구명|시군|시군명|구군|signgunm|sgg_?nm)$", re.I)
 ADDR_COL = re.compile(r"주소|소재지|rdnmadr|lnmadr", re.I)
 
 

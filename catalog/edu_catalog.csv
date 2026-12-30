@@ -7916,11 +7916,11 @@
 15177088,FILE,평생교육,3,한국법무보호복지공단_임직원 교육과정 운영 현황,한국법무보호복지공단,법률 - 법무및검찰,csv,2026-11-17,3,이용허락범위 제한 없음,신청 없음,,,https://www.data.go.kr/data/15177088/fileData.do
 15177344,FILE,교육 일반,3,농림축산식품부 국립농산물품질관리원_안전성조사 대민교육 홍보정보,농림축산식품부 국립농산물품질관리원,농축수산 - 농업·농촌,csv,2026-10-29,3,이용허락범위 제한 없음,신청 없음,,,https://www.data.go.kr/data/15177344/fileData.do
 15178266,FILE,교육 일반,3,산림청_목재등급평가사_교육실적,산림청,농축수산 - 임업·산촌,csv,2026-11-03,3,이용허락범위 제한 없음,신청 없음,,,https://www.data.go.kr/data/15178266/fileData.do
-15013110,STD,평생교육,3,전국평생학습강좌표준데이터,공공데이터활용지원센터,교육 - 평생·직업교육,,2026-12-01,221537,,신청 없음,,culture-standard data/lifelong-lecture,https://www.data.go.kr/data/15013110/standard.do
+15013110,STD,평생교육,3,전국평생학습강좌표준데이터,공공데이터활용지원센터,교육 - 평생·직업교육,,2026-12-01,221537,,신청 없음,,,https://www.data.go.kr/data/15013110/standard.do
 15013109,STD,교육 일반,3,전국도서관표준데이터,공공데이터활용지원센터,교육 - 교육일반,,2026-12-01,127527,,신청 없음,,gov-lib-data data/facility_link,https://www.data.go.kr/data/15013109/standard.do
-15021148,STD,학교 기본,3,전국초중등학교위치표준데이터,공공데이터활용지원센터,교육 - 유아및초·중등교육,,2026-10-06,45156,,신청 없음,,culture-standard data/school-location,https://www.data.go.kr/data/15021148/standard.do
-15107727,STD,평생교육,3,전국평생교육시설정보표준데이터,공공데이터활용지원센터,교육 - 평생·직업교육,,2026-12-01,24081,,신청 없음,,culture-standard data/lifelong-facility,https://www.data.go.kr/data/15107727/standard.do
-15107729,STD,학교 기본,3,전국폐교재산기본정보표준데이터,공공데이터활용지원센터,교육 - 교육일반,,2026-12-01,18780,,신청 없음,,culture-standard data/closed-school,https://www.data.go.kr/data/15107729/standard.do
+15021148,STD,학교 기본,3,전국초중등학교위치표준데이터,공공데이터활용지원센터,교육 - 유아및초·중등교육,,2026-10-06,45156,,신청 없음,,,https://www.data.go.kr/data/15021148/standard.do
+15107727,STD,평생교육,3,전국평생교육시설정보표준데이터,공공데이터활용지원센터,교육 - 평생·직업교육,,2026-12-01,24081,,신청 없음,,,https://www.data.go.kr/data/15107727/standard.do
+15107729,STD,학교 기본,3,전국폐교재산기본정보표준데이터,공공데이터활용지원센터,교육 - 교육일반,,2026-12-01,18780,,신청 없음,,,https://www.data.go.kr/data/15107729/standard.do
 15107737,STD,대학,3,전국대학별학과정보표준데이터,공공데이터활용지원센터,교육 - 고등교육,,2026-03-19,12053,,신청 없음,,,https://www.data.go.kr/data/15107737/standard.do
 15107736,STD,대학,3,전국대학및전문대학정보표준데이터,공공데이터활용지원센터,교육 - 고등교육,,2026-03-19,9884,,신청 없음,,,https://www.data.go.kr/data/15107736/standard.do
 15107732,STD,대학,3,전국대학공개강의서비스정보(KOCW)표준데이터,공공데이터활용지원센터,교육 - 고등교육,,2026-04-06,7241,,신청 없음,,,https://www.data.go.kr/data/15107732/standard.do
