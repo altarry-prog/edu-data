@@ -708,11 +708,20 @@ def coord_cols(cols, rows):
 
 # 프랑스 학교 표의 학생 수 칸: '3eme_filles', '0105_..._garcons' 처럼 성별만 적혔거나 합격 등급별 수. effectif 라는 말이 없어 KID 가 놓친다(2026-12-30 수집 점검)
 FR_KID = re.compile(r"(?:^|_)(?:filles?|gar[cç]ons?)(?:_|$)|^dont_(?:femmes|hommes)$|^(?:nb|nombre_de)_mentions_|^nombre_soutenances", re.I)
+# 학년, 외국어, 특수학급(ulis, segpa)마다의 학생 수: '2ndes_gt_lv1_allemand', 'nombre_de_6emes_ulis', 'eff_2nde', 'nb6esegpa', 과목 묶음 '02_hist_geo_...'. 학생이라는 말도 성별도 없다(2026-12-31 수집 점검)
+FR_LEVEL = re.compile(r"^(?:nombre_(?:total_)?de_)?(?:[3-6]emes?|2n?des?|1i?[eè]res?|terminales?|cap|bma)(?:_|$)|^eff_(?:2nde|1ere|term)|^nb[2-6]e(?!tab)|^nb(?:dima|capoubacpro|segpa)$|^\d\d_[a-z]+_[a-z]+_|^participants(?:_di[a-z]+)?$|^certifies$|^certified_learner_count$", re.I)
 FR_SCHOOL = re.compile(r"etab|[ée]tablissement|(?:^|_)uai(?:_|$)|lyc[ée]e|coll[èe]ge|[ée]cole|patronyme", re.I)   # 나라와 시도 표는 둔다
 FR_KID_NOT = re.compile(r"taux|pour_?cent|pct|^part_|moyen|code|places?_|_lits_|valeur|^va_", re.I)
 _SEXES = (re.compile(r"fille|femme|女|girls|_f$", re.I), re.compile(r"gar[cç]on|homme|男|boys|_[gh]$", re.I))
-NOT_PART = re.compile(r"variation|^va_|valeur|gemiddeld|aandeel|categorie|percent|pour_?cent|taux|pct|moyen|average|率|%|時數|时数|year|ann[ée]e|年度|學分數", re.I)   # 우연히 더해 맞아도 사람 수가 아닌 칸
+NOT_PART = re.compile(r"variation|^va_|valeur|gemiddeld|aandeel|categorie|percent|pour_?cent|taux|pct|moyen|average|率|%|時數|时数|學分數", re.I)   # 우연히 더해 맞아도 사람 수가 아닌 칸
+YEAR = re.compile(r"year|ann[ée]e|年度", re.I)   # 해를 적은 칸. 'cap_1ere_annee_filles'(1학년 여학생)나 '人數(107學年度新增)' 처럼 사람 수인 칸도 있어 값까지 본다(2026-12-31 수집 점검)
 WIDE = 260
+
+
+def is_year(col, vals):
+    """해를 적은 칸인가: 이름에 해가 있고 값이 모두 서기(1900~2100, 202526)나 대만 연호(80~130)."""
+    v = {x for x in vals if x}
+    return bool(YEAR.search(col)) and all(80 <= x <= 130 or 1900 <= x <= 2100 or 190000 <= x <= 210099 for x in v)
 
 
 def links(cols, rows, watch):
@@ -722,7 +731,7 @@ def links(cols, rows, watch):
         return []
     read = lambda v: None if v in (clean.LOW, clean.HID) else clean.number(v) if re.search(r"\d", v) else 0  # noqa: E731  빈칸과 '...' 은 0 으로 본다
     vals = [[read(v) for v in r] for r in rows if len(r) == len(cols)]
-    use = [i for i in range(len(cols)) if not NOT_PART.search(cols[i]) and (i in watch or sum(v[i] is not None for v in vals) > len(vals) * 0.3 and any(v[i] for v in vals))]
+    use = [i for i in range(len(cols)) if not NOT_PART.search(cols[i]) and not is_year(cols[i], (v[i] for v in vals)) and (i in watch or sum(v[i] is not None for v in vals) > len(vals) * 0.3 and any(v[i] for v in vals))]
     if not 3 <= len(use) <= WIDE:
         return []
     at = {t: [v for v in vals if v[t]] for t in use}
@@ -740,9 +749,31 @@ def links(cols, rows, watch):
                 return 0
         return good / n if n >= 5 and good >= n * 0.9 else 0
 
+    has = {a: [v for v in vals if v[a]] for a in use if a in watch and any(v[a] is None for v in vals)}   # 가린 적이 있는 칸마다 그 값이 보이는 줄
+
+    def rare(a, b, t):
+        """a, b, 합계가 함께 보이는 줄이 드문 표(영국 특수교육 학생 수: 만 6천 줄에 99줄)는 뽑지 않고 그런 줄을 모두 찾아 본다."""
+        n = good = 0
+        for v in has[a]:
+            if v[b] and v[t] is not None:
+                n, good = n + 1, good + (v[a] + v[b] == v[t])
+                if n >= 6 and good < n * 0.7 or n >= 400:
+                    break
+        return good / n if n >= 5 and good >= n * 0.9 else 0
+
     got = {}
     for t in use:
-        seen, tried = sorted(at[t], key=lambda v: (sum(v[i] is None for i in use), -sum(bool(v[i]) for i in use)))[:16], set()   # 가린 칸이 적고 값이 많은 줄에서 후보를 찾는다
+        for a in has:   # 가린 칸이 든 두 칸의 합은 그 칸이 보이는 줄에서 따로 찾는다. 아래의 앞 열여섯 줄에는 없을 수 있다
+            if a == t:
+                continue
+            pairs = set()
+            for v in itertools.islice((v for v in has[a] if v[t] and v[t] > v[a]), 6):
+                pairs |= {b for b in use if b != a and b != t and v[b] == v[t] - v[a]}
+            for b in pairs:
+                if (frozenset((a, b)), t) not in got and (ok := rare(a, b, t)):
+                    got[frozenset((a, b)), t] = ok
+        order, tried = sorted(at[t], key=lambda v: (sum(v[i] is None for i in use), -sum(bool(v[i]) for i in use))), set()   # 가린 칸이 적고 값이 많은 줄에서 후보를 찾는다
+        seen = order[:16] + order[16::max(len(order) // 24, 1)]   # 값이 가장 많은 줄은 원천의 덧셈이 어긋난 큰 학교일 수 있어(프랑스 외국어별 학생 수) 고르게도 뽑는다
         for v in seen:   # 두 칸의 합
             by = {}
             for i in use:
@@ -765,21 +796,21 @@ def links(cols, rows, watch):
                     total, e = 0, s
                     while e < len(line) and total < v[t] and x[e] is not None:
                         total, e = total + x[e], e + 1
-                    if total != v[t] or e - s < 3:
+                    if total != v[t]:
                         continue
                     far = e
-                    while far < len(line) and x[far] == 0:
+                    while far < len(line) and far - e < 5 and x[far] == 0:
                         far += 1
                     near = s
-                    while near and x[near - 1] == 0:
+                    while near and s - near < 5 and x[near - 1] == 0:
                         near -= 1
-                    for a, b in ((near, far), (s, far), (near, e), (s, e)):
-                        part = tuple(line[a:b])
-                        if part not in tried and watch & {*part, t}:
-                            tried.add(part)
-                            if ok := true(part, t):
-                                got[frozenset(part), t] = ok
-                                break
+                    for a in range(near, s + 1):   # 0 이 붙은 끝은 다 대어 보고 아래에서 잘 맞는 것만 둔다('독일어 9, 영어 136, 0, 0' 은 네 외국어의 합)
+                        for b in range(e, far + 1):
+                            part = tuple(line[a:b])
+                            if len(part) > 2 and part not in tried and watch & {*part, t}:
+                                tried.add(part)
+                                if ok := true(part, t):
+                                    got[frozenset(part), t] = ok
     keep = [(p, t) for (p, t), ok in got.items()   # 칸이 더 붙어도 더 잘 맞지 않으면 짧은 것만, 더 잘 맞으면 긴 것만 둔다
             if not any(u == t and (q < p and more >= ok or q > p and more > ok) for (q, u), more in got.items())]
     return [[*sorted(p), t] for p, t in keep]
@@ -825,7 +856,7 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, so
         near = any(ZH_SCHOOL.search(c) for c in cols)
         kid += [n for n, i in enumerate(keep) if n not in kid and (ZH_KID.search(cols[i]) or near and ZH_COUNT.search(cols[i])) and not ZH_KID_NOT.search(cols[i])]
     if org and french and any(FR_SCHOOL.search(c) for c in cols):
-        kid += [n for n, i in enumerate(keep) if n not in kid and FR_KID.search(cols[i].strip()) and not FR_KID_NOT.search(cols[i])]
+        kid += [n for n, i in enumerate(keep) if n not in kid and (FR_KID.search(cols[i].strip()) or FR_LEVEL.search(cols[i].strip())) and not FR_KID_NOT.search(cols[i])]
     home = [n for n, i in enumerate(keep) if SCHOOL.search(cols[i].strip())]
     more = [n for n, i in enumerate(keep) if home and n not in kid and SCHOOL_KID.search(cols[i].strip()) and not SCHOOL_NOT.search(cols[i])]
     if home and org:   # 칸 이름이 해(2009, 2010)뿐인 학교별 표: 100을 훌쩍 넘는 값이 있으면 출석률이 아니라 학생 수다
