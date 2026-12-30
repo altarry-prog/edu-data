@@ -30,3 +30,6 @@ https://www.data.go.kr/data/15021148/standard.do
 https://www.data.go.kr/data/15107727/standard.do
 https://www.data.go.kr/data/15013110/standard.do
 https://www.data.go.kr/data/15107729/standard.do
+https://www.data.go.kr/data/15077326/fileData.do
+https://www.data.go.kr/data/15077328/fileData.do
+https://www.data.go.kr/data/3033532/fileData.do

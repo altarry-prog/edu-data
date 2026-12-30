@@ -20,6 +20,7 @@ import unit  # noqa: E402
 import world  # noqa: E402
 
 URLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "catalog", "probe_urls.txt")
+HEADS = ("15077326", "15077328", "3033532")   # 제목 줄만 볼 통계연보 꼴 자료
 KEYS = ("DATA_GO_KR_KEY", "KOSIS_KEY", "SCHOOLINFO_KEY", "NEIS_KEY", "GG_KEY", "CHILDINFO_KEY")
 
 
@@ -53,6 +54,23 @@ def shape(b, n=4):
     return [x[:400] for x in t.splitlines()[:n]]
 
 
+def heads(b, name="", want=re.compile(r"10-(?:1|3|4|5|6|12)[.]")):
+    """통계연보 꼴 엑셀의 제목 줄: 첫 '총계' 나 '소계' 줄이 나오기 전까지. 압축 속 엑셀은 want 에 맞는 것만."""
+    z, out = zipfile.ZipFile(io.BytesIO(b)), []
+    if "xl/workbook.xml" not in z.namelist():
+        for i in z.infolist():
+            n = i.filename if i.flag_bits & 0x800 else i.filename.encode("cp437", "replace").decode("cp949", "replace")
+            n = n.rsplit("/", 1)[-1]
+            if n.endswith(".xlsx") and want.match(n):
+                out += heads(z.read(i), n)
+        return out
+    for sheet, t in tables._xlsx(z):
+        at = next((i for i, r in enumerate(t[:30]) if any(re.fullmatch(r"(?:총|소|합)\s*계", str(c).strip()) for c in r[:1])), 0)
+        out.append(f"  제목 {name} {sheet} {len(t)}줄, 값은 {at + 1}째 줄부터")
+        out += ["    " + " | ".join(f"{j}:{' '.join(str(c).split())}" for j, c in enumerate(r) if str(c).strip())[:3000] for r in t[:at]]
+    return out
+
+
 def look_file(url, get=fetch.portal_file):
     """공공데이터포털 파일의 생김새 한 줄씩."""
     try:
@@ -65,6 +83,8 @@ def look_file(url, get=fetch.portal_file):
     if b[:2] != b"PK":
         return out + shape(b)
     z = zipfile.ZipFile(io.BytesIO(b))
+    if any(k in url for k in HEADS):
+        return out + heads(b)
     if "xl/workbook.xml" in z.namelist():   # 제목 줄을 잘못 찾는 엑셀: 제목으로 고른 줄과 그 위만. 사람 이름이 들 수 있는 아래 줄은 안 찍는다
         for name, t in tables._xlsx(z):
             fill = [sum(1 for c in r if c) for r in t[:6]]
