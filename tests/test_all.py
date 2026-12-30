@@ -705,6 +705,33 @@ class World(unittest.TestCase):
         self.assertEqual(go("School_Name,2009,2010\nA,425,8.4\n", True), (["A,425,<10"], 1))   # 전일제로 환산한 학생 수
         self.assertEqual(go("School_Name,2009,2010\nA,92.5,8.4\n", True), (["A,92.5,8.4"], 0))   # 출석률
 
+    def test_sums_found_in_values(self):
+        """합계와 나머지 칸이 보여 '<10' 이 한 값으로 나오는 줄을 막는다. 덧셈은 칸 이름이 아니라 값에서 찾는다(2026-12-30 수집 점검)."""
+        body = "".join(f"甲,{a},{b},{c},{d},{a + c},{b + d},{a + b + c + d}\n" for a, b, c, d in ((20 + i, 31 + 2 * i, 45 + i * i, 17 + 3 * i) for i in range(12)))
+        t = "學校名稱,一年級男生,一年級女生,二年級男生,二年級女生,男生計,女生計,總計\n" + body
+        go = lambda x: gzip.decompress(world.tidy((t + x + "\n").encode(), ",", True, world.CHINESE["taiwan"])[0]).decode().split("\r\n")[-2]  # noqa: E731
+        self.assertEqual(go("甲,20,31,45,17,65,48,113"), "甲,20,31,45,17,65,48,113")
+        got = go("甲,1,8,0,10,1,18,19")
+        self.assertFalse({"1", "8"} & set(got.split(",")))
+        self.assertIn(clean.HID, got)   # 계 19 와 여 18 이 함께 보이면 남은 1
+        self.assertFalse("18" in got and "19" in got)
+        # 이미 '<10' 으로 가린 표를 다시 거를 때도, '가림' 이 10 이상인 것까지 알고 막는다(계 11 이면 1)
+        got = go("甲,<10,0,0,가림,<10,가림,11").split(",")
+        self.assertNotEqual(got[-1], "11")
+
+    def test_sums_not_by_chance(self):
+        cols, rows = ["school", "pupils", "a", "b"], [["x", "30", str(i + 1), str(40 + i)] for i in range(30)]
+        self.assertEqual(world.links(cols, rows, {1}), [])
+        rows = [[str(3 * i + 2), str(i + 1), str(2 * i + 1), "7"] for i in range(30)]
+        self.assertEqual(world.links(["eleves", "filles", "garcons", "code"], rows, {0}), [[1, 2, 0]])
+        self.assertEqual(world.links(["eleves", "filles", "variation", "code"], rows, {0}), [])
+        self.assertEqual(world.links(["eleves", "filles", "garcons", "code"], rows, set()), [])
+
+    def test_french_sex_columns(self):
+        go = lambda t: gzip.decompress(world.tidy(t.encode(), ",", True, (), True)[0]).decode().split("\r\n")[1]  # noqa: E731
+        self.assertEqual(go("numero_college,3eme_filles,3emes_garcons,taux_filles\nA,3,24,5\n"), "A,<10,24,5")
+        self.assertEqual(go("academie,3eme_filles\nA,3\n"), "A,3")   # 학교 칸이 없는 시도 표
+
     def test_reclean_same(self):
         self.assertTrue(reclean.same(gzip.compress(b"a,b\n"), b"a,b\n"))
         self.assertFalse(reclean.same(gzip.compress(b"a,b\n"), b"a,b\n1"))
