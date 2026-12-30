@@ -22,6 +22,8 @@ import unit  # noqa: E402
 import world  # noqa: E402
 import world_unit  # noqa: E402
 
+pf.WAIT = 0   # 시험에서는 쉬지 않는다
+
 ROW = {"목록키": "1", "목록유형": "FILE", "목록명": "", "분류체계": "", "제공기관": "", "확장자(데이터포맷)": "CSV", "수정일": "2026-01-01",
        "목록 URL": "https://www.data.go.kr/data/1/fileData.do", "관리부서 전화번호": "032-000-0000"}
 
@@ -451,6 +453,19 @@ class Files(unittest.TestCase):
                 return json.dumps({"totalCount": 2, "tableVO": {"colNmList": "SCHUL_NM,위도", "svcTableNm": "t"}}).encode()
             return json.dumps([{"SCHUL_NM": "가", "위도": "37.1"}, {"SCHUL_NM": "나", "위도": "37.2"}]).encode()
         self.assertEqual(len(pf.standard_rows("9", http)[0]), 2)
+
+    def test_standard_zero_then_full(self):
+        """처음에 0건이라고 하고 그다음에 도중에 끊겨도 다시 받아 다 채운다. 끝내 0건이면 0건이다."""
+        n = []
+
+        def send(url, data=None, **_):
+            if "columList" in url:
+                n.append(1)
+                return json.dumps({"totalCount": 0 if len(n) == 1 else 2, "tableVO": {"colNmList": "가"}}).encode()
+            return json.dumps([{"가": 1}, {"가": 2}][:len(n) - 1]).encode()
+        self.assertEqual(pf.standard_rows("9", send), ([{"가": 1}, {"가": 2}], 2))
+        self.assertEqual(len(n), 3)
+        self.assertEqual(pf.standard_rows("9", lambda *a, **k: b"{}"), ([], 0))
 
     def test_standard_cut_keeps_old(self):
         rows = [{"SCHUL_NM": "가초", "위도": "37.1"}, {"SCHUL_NM": "나초", "위도": "37.2"}]

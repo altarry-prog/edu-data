@@ -18,9 +18,10 @@ import portal_files  # noqa: E402
 import tables  # noqa: E402
 import unit  # noqa: E402
 import world  # noqa: E402
+import yearbook  # noqa: E402
 
 URLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "catalog", "probe_urls.txt")
-HEADS = ("15077326", "15077328", "3033532")   # 제목 줄만 볼 통계연보 꼴 자료
+HEADS = ("15077326", "15077328", "3033532")   # 통계연보 꼴 자료
 KEYS = ("DATA_GO_KR_KEY", "KOSIS_KEY", "SCHOOLINFO_KEY", "NEIS_KEY", "GG_KEY", "CHILDINFO_KEY")
 
 
@@ -59,7 +60,7 @@ def heads(b, name="", want=re.compile(r"10-(?:1|3|4|5|6|12)[.]")):
     z, out = zipfile.ZipFile(io.BytesIO(b)), []
     if "xl/workbook.xml" not in z.namelist():
         for i in z.infolist():
-            n = i.filename if i.flag_bits & 0x800 else i.filename.encode("cp437", "replace").decode("cp949", "replace")
+            n = tables.zip_name(i)
             n = n.rsplit("/", 1)[-1]
             if n.endswith(".xlsx") and want.match(n):
                 out += heads(z.read(i), n)
@@ -83,8 +84,10 @@ def look_file(url, get=fetch.portal_file):
     if b[:2] != b"PK":
         return out + shape(b)
     z = zipfile.ZipFile(io.BytesIO(b))
-    if any(k in url for k in HEADS):
-        return out + heads(b)
+    pk = next((k for k in HEADS if f"/{k}/" in url), "")
+    if pk:   # 풀어서 가려 보고 수만 찍는다. 못 풀면 제목 줄을 찍어 무엇이 바뀌었는지 본다
+        got, hold, hid = yearbook.fix(pk, b, tables.read(b, "", yearbook.ONLY.get(pk))[0])
+        return out + [f"  {n}: {len(r)}줄, 가린 칸 {hid.get(n, 0)}, {hold.get(n, '올릴 수 있음')}" for n, r in got] + (heads(b) if hold else [])
     if "xl/workbook.xml" in z.namelist():   # 제목 줄을 잘못 찾는 엑셀: 제목으로 고른 줄과 그 위만. 사람 이름이 들 수 있는 아래 줄은 안 찍는다
         for name, t in tables._xlsx(z):
             fill = [sum(1 for c in r if c) for r in t[:6]]
