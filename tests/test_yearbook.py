@@ -102,19 +102,26 @@ class Hide(unittest.TestCase):
             can = {k: set() for k in out}
             inner = [(i, j) for i in range(3) for j in range(3)]
             free = [k for k in inner if k in out]
-            for pick in itertools.product(*[range(1, 10) if out[k] == "<10" else range(1, 27) for k in free[:-1]]) if len(free) <= 4 else []:
+            for pick in itertools.product(*[range(1, 10) if out[k] == "<10" else range(10, 27) for k in free[:-1]]) if len(free) <= 4 else []:
                 t = {**cells, **dict(zip(free, pick))}
-                for last in range(1, 10 if free and out[free[-1]] == "<10" else 27):
+                for last in range(1, 10) if free and out[free[-1]] == "<10" else range(10, 27):
                     if free:
                         t[free[-1]] = last
                     for s in sets[:3] + sets[4:7]:
                         t[s[-1]] = sum(t[k] for k in s[:-1])
                     t[("계", "계")] = sum(t[k] for k in inner)
-                    if all(t[k] == cells[k] if k not in out else (0 < t[k] < 10) == (out[k] == "<10") or out[k] == "가림" for k in cells):
+                    if all(t[k] == cells[k] if k not in out else (0 < t[k] < 10 if out[k] == "<10" else t[k] >= 10) for k in cells):
                         for k in out:
                             can[k].add(t[k])
             if free and len(free) <= 4:
                 self.assertFalse([k for k, s in out.items() if s == "<10" and len(can[k]) == 1], (cells, out))
+
+    def test_covered_cell_is_known_to_be_ten_or_more(self):
+        """계 11 = 공립 10 + 사립 1. '가림' 은 늘 10 이상이라 계까지 보이면 사립이 1 로 나온다. 계도 가려야 한다."""
+        out = hide.small({"계": 11, "공립": 10, "사립": 1}, [["공립", "사립", "계"]])
+        self.assertEqual(out, {"사립": "<10", "공립": "가림", "계": "가림"})
+        out = hide.small({"계": 25, "공립": 20, "사립": 5}, [["공립", "사립", "계"]])
+        self.assertEqual(out, {"사립": "<10", "공립": "가림"})   # 1~9 가 다 될 수 있으면 계는 둔다
 
     def test_ghost_man(self):
         """계 12, 여 11 이면 남 1 이 나오므로 하나를 더 가린다."""

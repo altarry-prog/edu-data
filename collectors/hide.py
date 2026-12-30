@@ -1,7 +1,7 @@
 """덧셈으로 얽힌 표에서 작은 사람 수(1~9)를 되짚을 수 없게 가린다(통계연보 꼴 표가 쓴다).
 
 - cells: {칸 열쇠: 수}. sets: [[칸 열쇠, …, 합계 열쇠]] 앞의 것을 더하면 마지막이 된다. ghost: 표에는 없지만 빼면 나오는 칸(계와 여만 있는 표의 남).
-- 1~9 는 '<10', 되짚기를 막으려고 더 가린 칸은 '가림'. 0 은 그대로 둔다.
+- 1~9 는 '<10', 되짚기를 막으려고 더 가린 칸은 '가림'. 0 은 그대로 둔다. 1~9 는 모두 '<10' 이라 '가림' 이 10 이상인 것은 표만 봐도 안다.
 - 되짚기는 두 가지로 본다. ① 칸마다 있을 수 있는 범위를 좁혀 한 값이 되는가 ② 보이는 수만으로 식을 더하고 빼서 한 칸만 남는가.
 """
 import collections
@@ -101,7 +101,7 @@ def small(cells, sets, ghost=()):
 
     def first():
         span = {k: (v, v) for k, v in cells.items()}
-        span.update({k: (1, 9) if s == LOW else (1, TOP) for k, s in out.items()})
+        span.update({k: (1, 9) if s == LOW else (10, TOP) for k, s in out.items()})
         span.update({k: (0, TOP) for k in ghost})
         return span
     while True:
