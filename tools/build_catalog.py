@@ -36,16 +36,16 @@ LISTED = ("gov-lib-data", "culture-standard", "culture-files")   # 색인에 올
 SHUT_REPOS = ("culture-standard", "culture-files")
 # 이름에 교육 낱말이 없지만 교육 일에 바탕이 되는 문화 쪽 자료
 BASE = {"data/population": "바탕(인구)", "data/ordinance": "제도와 연구", "data/council_minutes": "제도와 연구", "data/lofin": "교육 재정", "data/kosis": "평생교육",
-        "data/schoollib": "독서와 학교도서관", "data/schoollib-teachers": "독서와 학교도서관", "data/closed-school": "학교 기본",
+        "data/schoollib": "독서와 학교도서관", "data/schoollib-teachers": "독서와 학교도서관", "data/schoolinfo": "학교 기본", "data/closed-school": "학교 기본",
         "data/facility-open": "학교 기본", "data/school-location": "학교 기본", "data/lifelong-facility": "평생교육", "data/lifelong-lecture": "평생교육"}
 COLS = ["이름", "기관", "갈래", "원천", "저장소", "저장소 공개", "폴더", "상태", "수집일", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "시군구를 아는 줄", "이용조건", "공개 가능 여부", "같은 자료", "두 번 세는 줄"]
 MUST = ["원천", "기준일", "건수", "줄 하나", "공간 단위", "연도 범위", "코드가 붙은 줄", "이용조건", "공개 가능 여부"]
 ONE_TIME, NO_PLACE, UNREAD = "한 시점(연도 칸 없음)", "지역 칸 없음", "안 올린 표라 안 읽음"
 EMPTY, NO_TABLE, NOT_READ = "빈 표", "표로 안 풀림", "안 읽음"
 
-SCHOOL = re.compile(r"^(?:(?:초등|중|고등)?학교(?:명|이름|코드|명칭|ID)?|유치원(?:명|코드)?|정보공시학교코드|표준학교코드|폐교명|SCHOOL_(?:ID|NM)|SCHUL_(?:CODE|NM))$", re.I)
+SCHOOL = re.compile(r"^(?:(?:초등|중|고등)?학교(?:명|이름|코드|명칭|ID)?|유치원(?:명|코드)?|정보공시학교코드|표준학교코드|폐교명|CLS_CO_NM|SCHOOL_(?:ID|NM)|SCHUL_(?:CODE|NM))$", re.I)
 UNITS = [("읍면동", re.compile(r"^(?:읍면동(?:명|코드)?|행정동(?:명|코드)?|법정동(?:명|코드)?)$")),
-         ("시설", re.compile(r"^(?:학원(?:명|주소)|교습소(?:명|주소)|(?:교육|운영|공시|사용|관리)?기관(?:명|주소)|(?:교육)?시설(?:명칭?|주소)|(?:전수|평생학습|문해교육|양성|운영교육)기관명|교육기관|도서관(?:명|명국문|이름)|센터명|(?:단체|대표|운영|교육|교육장)주소|(?:EDC_)?(?:RDNMADR|LNMADR)|.*(?:도로명|지번)주소|(?:시설|소재지)?주소\d?(?:\((?:도로명|지번|도로명주소|국외)\))?|소재지|상세주소)$")),
+         ("시설", re.compile(r"^(?:학원(?:명|주소)|교습소(?:명|주소)|(?:교육|운영|공시|사용|관리)?기관(?:명|주소)|(?:교육)?시설(?:명칭?|주소)|(?:전수|평생학습|문해교육|양성|운영교육)기관명|교육기관|도서관(?:명|명국문|이름)|센터명|FLCT_NM|(?:단체|대표|운영|교육|교육장)주소|(?:EDC_)?(?:RDNMADR|LNMADR)|.*(?:도로명|지번)주소|(?:시설|소재지)?주소\d?(?:\((?:도로명|지번|도로명주소|국외)\))?|소재지|상세주소)$")),
          ("시군구", re.compile(r"^(?:시군구(?:명|코드)?|SGG_(?:CD|NM)|자치구(?:명)?)$", re.I)),
          ("교육지원청", re.compile(r"^(?:교육지원청(?:명|코드)?|지역교육(?:지원)?청(?:명)?|관할교육(?:지원)?청(?:명)?)$")),
          ("시도", re.compile(r"^(?:시도(?:명|코드)?|시도교육청(?:명|코드)?|교육청(?:명)?|광역시도)$"))]
@@ -222,8 +222,9 @@ def portal_row(job):
             f = os.path.join(d, str(t["파일"]))
             rows = read(f) if not str(t["파일"]).startswith("http") and os.path.exists(f) else t if "연도 범위" in t and "코드가 붙은 줄" in t else None
             tabs.append((t.get("칸") or [], rows))
-            k = one_row(m["자료"], rows, m["번호"], i, "" if rows == [] else t.get("줄 하나", ""))
-            found.append(k if row_unit.seen(m["번호"], i) else refine(k, t.get("칸") or [], rows if isinstance(rows, list) else None))
+            told = row_unit.seen(m["번호"], i)   # 표를 보고 적은 것이 받을 때 규칙이 적은 것보다 앞선다
+            k = one_row(m["자료"], rows, m["번호"], i, "" if rows == [] else told or t.get("줄 하나", ""))
+            found.append(k if told else refine(k, t.get("칸") or [], rows if isinstance(rows, list) else None))
             both += twice(rows) if isinstance(rows, list) else 0
             lost += S.num(t.get("건수")) if rows == [] else 0   # 받은 줄이 있다고 적혔는데 올라간 표가 비었다
         else:
@@ -295,7 +296,7 @@ def culture_row(job):
         u = unit(cols, [], r["자료"], places) if cols else ""
         y = y or years(year_cols(cols)) or (ONE_TIME if cols and not any(YEAR.match(flat(k)) for k in cols) else "")
     old = {"미확인": "", "해당 없음": NO_PLACE}.get(r["공간 단위"], r["공간 단위"])
-    if r["폴더"] in ("data/schoollib", "data/school-location", "data/closed-school"):
+    if r["폴더"] in ("data/schoollib", "data/schoolinfo", "data/school-location", "data/closed-school"):
         old = "학교"
     n = r["건수"] if isinstance(r["건수"], int) else sum(v for v in r["건수"].values() if isinstance(v, int)) if isinstance(r["건수"], dict) else ""
     if r["폴더"] == "data/schoollib":   # 세 표(자료보유, 운영, 이용)의 줄을 모두 더한 수
@@ -333,6 +334,13 @@ def copies(index, notes):
         if r["폴더"] in (notes.get("가공에 안 쓰는 것") or {}) and r["공개 가능 여부"].startswith("예"):
             r["공개 가능 여부"] = "아니오(사람 단위 자료)"
     seen = notes.get("문화 쪽 본 것") or {}
+    for rs in same.values():   # 큰 표는 Release 에 있어 줄을 안 읽는다. 줄 수까지 같은 사본을 읽었으면 거기서 센 것을 옮긴다
+        for r in rs:
+            twin = next((x for x in rs if x["저장소"] != r["저장소"] and r["건수"] and str(x["건수"]) == str(r["건수"])), None)
+            if twin and r["저장소"] == "edu-data" and r["상태"] == "성공":
+                r["두 번 세는 줄"] = r["두 번 세는 줄"] or twin["두 번 세는 줄"]
+                if r["연도 범위"] == ONE_TIME and re.match(r"(?:19|20)\d\d", twin["연도 범위"]):
+                    r["연도 범위"] = twin["연도 범위"]
     for rs in same.values():
         if len({r["저장소"] for r in rs}) < 2:
             continue

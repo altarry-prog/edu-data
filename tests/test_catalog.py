@@ -158,7 +158,7 @@ class Rules(unittest.TestCase):
     def test_copies(self):
         """두 저장소에 다 있는 자료는 서로를 가리키고, 한쪽이 사람 단위면 다른 쪽도 '예' 가 아니다."""
         def row(repo, folder, pk, kind="집계", can="예"):
-            return {"저장소": repo, "폴더": folder, "원천": f"https://www.data.go.kr/data/{pk}/fileData.do", "줄 하나": kind, "공개 가능 여부": can}
+            return {"저장소": repo, "폴더": folder, "원천": f"https://www.data.go.kr/data/{pk}/fileData.do", "줄 하나": kind, "공개 가능 여부": can, "건수": 9, "상태": "성공", "연도 범위": K.ONE_TIME, "두 번 세는 줄": ""}
         shut = "아니오(사람 단위 자료)"
         rows = [row("edu-data", "data/portal/1", 1), row("culture-files", "data/1", 1), row("edu-data", "data/portal/2", 2, "사람", shut), row("culture-files", "data/2", 2),
                 row("edu-data", "data/portal/3", 3, "사람", shut), row("culture-files", "data/3", 3, "과정과 행사"), row("edu-data", "data/portal/4", 4, "합성 자료"), row("culture-files", "data/4", 4, "사람", shut),
@@ -166,6 +166,29 @@ class Rules(unittest.TestCase):
         K.copies(rows, {"문화 쪽 본 것": {"data/3": "과정과 행사"}, "가공에 안 쓰는 것": {"data/portal/6": "까닭"}})
         self.assertEqual([r["공개 가능 여부"] for r in rows], ["예", "예", shut, "아니오(같은 자료가 사람 단위)", shut, "예", "예", shut, "미확인(같은 자료의 줄 하나를 모름)", "미확인(줄 하나가 무엇인지 모름)", shut])
         self.assertEqual([rows[0]["같은 자료"], rows[1]["같은 자료"], rows[-1]["같은 자료"]], ["culture-files data/1", "edu-data data/portal/1", ""])
+
+    def test_copies_borrow(self):
+        """Release 에 있어 줄을 못 읽은 표는 줄 수까지 같은 사본에서 센 것(두 번 세는 줄, 연도 범위)을 옮긴다. 줄 수가 다르면 옮기지 않는다."""
+        def pair(n):
+            same = {"원천": "https://www.data.go.kr/data/1/standard.do", "줄 하나": "과정과 행사", "공개 가능 여부": "예", "상태": "성공"}
+            rows = [{**same, "저장소": "edu-data", "폴더": "data/portal/1", "건수": 30, "연도 범위": K.ONE_TIME, "두 번 세는 줄": ""},
+                    {**same, "저장소": "culture-standard", "폴더": "data/a", "건수": n, "연도 범위": "2015~2026", "두 번 세는 줄": 7}]
+            return [K.copies(rows, {})[0][c] for c in ("연도 범위", "두 번 세는 줄")]
+        self.assertEqual([pair(30), pair(29)], [["2015~2026", 7], [K.ONE_TIME, ""]])
+
+    def test_told_first(self):
+        """표를 보고 적은 '줄 하나' 가 받을 때 규칙이 적은 것보다 앞선다."""
+        with tempfile.TemporaryDirectory() as t:
+            tab = {"파일": "1.csv.gz", "칸": ["CLS_CO_NM"], "건수": 1, "줄 하나": "집계"}
+            put(t, "data/portal/7/meta.json", obj={"자료": "가", "번호": "7", "상태": "성공", "제공기관": "나", "갈래": "학교 기본", "원천": "", "수집일": "", "기준일": "", "건수": 1, "이용조건": "제한 없음", "표": [tab]})
+            put(t, "data/portal/7/1.csv.gz", [{"CLS_CO_NM": "가나초"}])
+            old = K.row_unit.seen
+            try:
+                K.row_unit.seen = lambda pk, i, path=None: "기관과 시설"
+                r = K.portal_row((os.path.join(t, "data/portal/7/meta.json"), PLACES))
+            finally:
+                K.row_unit.seen = old
+        self.assertEqual((r["줄 하나"], r["공간 단위"]), ("기관과 시설", "학교"))
 
     def test_portal_held(self):
         """내리기로 적은 표는 다시 거르기가 돌기 전이라도 내린 것으로 센다."""
