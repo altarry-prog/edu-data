@@ -203,8 +203,8 @@ class Clean(unittest.TestCase):
 
     def test_standard_data_people(self):
         got, gone, *_ = clean.clean([{"LCTRE_NM": "홍길동 작가 초청", "INSTRCTR_NM": "홍길동", "LCTRE_CO": "강사 홍길동 이력", "OPER_PHONE_NUMBER": "1", "EDC_PLACE": "정보화 교육장"},
-                                     {"LCTRE_NM": "전자책 작가 되기, 작가 김길동", "INSTRCTR_NM": "", "LCTRE_CO": "", "OPER_PHONE_NUMBER": "", "EDC_PLACE": ""}], "15013110", "전국평생학습강좌표준데이터")
-        self.assertEqual(got, [{"LCTRE_NM": "[이름 지움] 작가 초청", "EDC_PLACE": "정보화 교육장"}, {"LCTRE_NM": "전자책 작가 되기, 작가 [이름 지움]", "EDC_PLACE": ""}])
+                                     {"LCTRE_NM": "전자책 작가 되기, 작가 김길동, 박길동의 요가", "INSTRCTR_NM": "박길동 외 1명", "LCTRE_CO": "", "OPER_PHONE_NUMBER": "", "EDC_PLACE": ""}], "15013110", "전국평생학습강좌표준데이터")
+        self.assertEqual(got, [{"LCTRE_NM": "[이름 지움] 작가 초청", "EDC_PLACE": "정보화 교육장"}, {"LCTRE_NM": "전자책 작가 되기, 작가 [이름 지움], [이름 지움]의 요가", "EDC_PLACE": ""}])
         self.assertEqual(sorted(gone), ["INSTRCTR_NM", "LCTRE_CO", "OPER_PHONE_NUMBER"])
         got, gone, *_ = clean.clean([{"CLS_CO_NM": "거진초 송정분교장", "PIC_TELNO": "1", "FNDR_NM": "홍길동", "LATITUDE": "37.1", "LONGITUDE": "127.1"}], "1", "전국폐교재산기본정보표준데이터")
         self.assertEqual(got, [{"CLS_CO_NM": "거진초 송정분교장"}])

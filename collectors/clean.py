@@ -478,6 +478,20 @@ def lost_head(cols):
     return len(n) >= 3 and any(SCHOOL_AS_HEAD.search(str(c)) and not re.match(r"(?:일반|특성화|자율|특수목적|방송통신|병설|단설|공립|사립)", str(c)) for c in cols)
 
 
+TEACHER = re.compile(r"강사|instrctr", re.I)
+
+
+def scrub_teacher(rows, out):
+    """강사 칸을 빼고 올릴 때, 같은 줄의 강좌 이름 같은 글에 그 이름이 또 있으면 함께 지운다('홍길동의 요가')."""
+    cols = [c for c in dict.fromkeys(k for r in rows for k in r) if TEACHER.search(str(c))]
+    for r, o in zip(rows, out):
+        for w in {x for c in cols for x in re.findall(r"[가-힣]{3,4}", str(r.get(c) or "")) if personal.is_name(x)}:
+            for k, v in o.items():
+                if isinstance(v, str) and w in v:
+                    o[k] = re.sub(rf"(?<![가-힣]){w}", personal.GONE, v)
+    return out
+
+
 def clean(rows, pk, name=""):
     """원천 줄 → (올릴 줄, 뺀 칸, 가린 칸 수, 통째로 안 올리는 까닭)."""
     cols = list(dict.fromkeys(k for r in rows for k in r))
@@ -492,6 +506,7 @@ def clean(rows, pk, name=""):
     out = [{k: MAIL_WIDE.sub("[메일 지움]", v) if isinstance(v, str) and "@" in v and "홈페이지" in str(k) else v for k, v in r.items()} for r in out]
     if josa_table(name):
         out = [{k: scrub_josa(v, k) for k, v in r.items()} for r in out]
+        out = scrub_teacher(rows, out)
     out, gone, why = personal.apply("portal_files", pk, out)
     if why:
         return [], cols, 0, why
