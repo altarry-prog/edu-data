@@ -34,6 +34,7 @@ import tables  # noqa: E402
 import unit  # noqa: E402
 import yearbook  # noqa: E402
 
+WAIT = 15   # 표준데이터를 다시 받기 전에 쉬는 초
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 STATE = ["pk", "유형", "갈래", "자료", "기관", "수정일", "이용조건", "상태", "건수", "가린 칸", "크기", "비고", "수집일", "원천", "판"]
 NO_DERIV = re.compile(r"제\s*[34]\s*유형|변경\s*금지")
@@ -66,7 +67,20 @@ class limit:
 
 
 def standard_rows(pk, http, per=10000):
-    """표준데이터: 화면의 '다운로드' 순서(칸 목록 → 쪽마다 줄)."""
+    """표준데이터를 끝까지. 포털이 때때로 0건이라고 하거나 도중에 끊어서(폐교 표, 2026-12-30), 모자라면 쉬었다가 처음부터 다시 받는다."""
+    best = ([], 0)
+    for i in range(3):
+        if i:
+            time.sleep(WAIT * i)
+        got = standard_once(pk, http, per)
+        best = max(best, got, key=lambda x: len(x[0]))
+        if best[0] and len(best[0]) >= best[1]:
+            break
+    return best
+
+
+def standard_once(pk, http, per):
+    """화면의 '다운로드' 순서(칸 목록 → 쪽마다 줄)."""
     h = json.loads(http(f"{DOWNLOAD}columList.json?pk={pk}&ext=CSV"))
     tv, total = h.get("tableVO") or {}, int(h.get("totalCount") or 0)
     cols = tv.get("colNmList") or [c.get("columCode") for c in h.get("columList") or []]
