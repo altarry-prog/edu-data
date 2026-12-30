@@ -1,0 +1,55 @@
+{
+ "자료": "전국평생학습강좌표준데이터",
+ "제공기관": "공공데이터활용지원센터",
+ "번호": "15013110",
+ "갈래": "평생교육",
+ "원천": "https://www.data.go.kr/data/15013110/standard.do",
+ "수집일": "2026-12-30",
+ "기준일": "2026-12-01",
+ "이용조건": "공공데이터포털 표준데이터(공공누리 제1유형 원칙, 기관별 확인)",
+ "상태": "성공",
+ "건수": 30135,
+ "비고": "",
+ "표": [
+  {
+   "표": "표",
+   "건수": 30135,
+   "줄 하나": "기관과 시설",
+   "뺀 칸": [
+    "INSTRCTR_NM",
+    "LCTRE_CO",
+    "OPER_PHONE_NUMBER"
+   ],
+   "가린 칸": 0,
+   "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-0/15013110_1.csv.gz",
+   "칸": [
+    "REFERENCE_DATE",
+    "EDC_PLACE",
+    "OADT_CT_LCTRE_YN",
+    "EDC_END_DAY",
+    "EDC_TRGET_TYPE",
+    "LCTRE_COST",
+    "EDC_MTH_TYPE",
+    "PSNCPA",
+    "PNT_BANK_ACKEST_YN",
+    "EDC_RDNMADR",
+    "INSTT_NM",
+    "OPER_DAY",
+    "EDC_START_DAY",
+    "RCEPT_START_DATE",
+    "EDC_START_TIME",
+    "RCEPT_MTH_TYPE",
+    "LRN_ACNUT_ACKEST_YN",
+    "RCEPT_END_DATE",
+    "SLCTN_MTH_TYPE",
+    "EDC_COLSE_TIME",
+    "INSTT_CODE",
+    "LCTRE_NM",
+    "HOMEPAGE_URL",
+    "OPER_INSTITUTION_NM"
+   ],
+   "연도 범위": "",
+   "코드가 붙은 줄": 0
+  }
+ ]
+}
