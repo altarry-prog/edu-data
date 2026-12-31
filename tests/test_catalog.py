@@ -176,6 +176,17 @@ class Rules(unittest.TestCase):
             return [K.copies(rows, {})[0][c] for c in ("연도 범위", "두 번 세는 줄")]
         self.assertEqual([pair(30), pair(29)], [["2015~2026", 7], [K.ONE_TIME, ""]])
 
+    def test_carry(self):
+        """우리 표가 그대로면 사본의 줄 수가 달라져도 앞 판의 값을 지킨다. 새로 받았거나 새로 센 값이 있으면 지키지 않는다."""
+        old = {"저장소": "edu-data", "폴더": "data/portal/1", "상태": "성공", "수집일": "2026-12-30", "건수": "30", "연도 범위": "2015~2026", "두 번 세는 줄": "7"}
+
+        def now(**k):
+            r = K.carry([{**old, "건수": 30, "연도 범위": K.ONE_TIME, "두 번 세는 줄": "", **k}], [old])[0]
+            return [r["연도 범위"], r["두 번 세는 줄"]]
+        self.assertEqual(now(), ["2015~2026", "7"])
+        self.assertEqual([now(건수=29), now(수집일="2027-01-01"), now(저장소="culture-files")], [[K.ONE_TIME, ""]] * 3)
+        self.assertEqual(now(**{"연도 범위": "2020", "두 번 세는 줄": 3}), ["2020", 3])
+
     def test_told_first(self):
         """표를 보고 적은 '줄 하나' 가 받을 때 규칙이 적은 것보다 앞선다."""
         with tempfile.TemporaryDirectory() as t:
