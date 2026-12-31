@@ -1,9 +1,22 @@
 {
- "판": "2026-12-31-1",
- "날짜": "2026-12-30",
+ "판": "2026-12-31-2",
+ "날짜": "2026-12-31",
  "끝낸 것": [
-  "portal/15171344",
-  "portal/15175018"
+  "world/france/fr-en-college-effectifs-niveau-sexe-lv",
+  "world/france/fr-en-colleges-ep",
+  "world/france/fr-en-effectifs-specialites-triplettes-1ere-generale",
+  "world/france/fr-en-indicateurs-de-resultat-des-lycees-gt_v2",
+  "world/france/fr-en-indicateurs-de-resultat-des-lycees-pro_v2",
+  "world/france/fr-en-lycee_gt-effectifs-niveau-sexe-lv",
+  "world/france/fr-en-lycee_pro-effectifs-niveau-sexe-lv",
+  "world/france/fr-en-pix_certification_pix_inscription_et_passation_par_eple",
+  "world/france/fr-en-pix_certifications_par_classes",
+  "world/netherlands/7a7ba341-1a01-47ed-9b94-c7f4aa478e88",
+  "world/netherlands/f27c0d5c-59a0-41b9-b23f-f3a7ee03d4ba",
+  "world/taiwan/26230_0",
+  "world/taiwan/9622_4",
+  "world/taiwan/9623_4",
+  "world/uk/019afee4-ba17-73cb-85e0-f88c101bb734"
  ],
  "실패": {}
 }
