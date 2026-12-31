@@ -88,6 +88,22 @@ def scrub(v):
         v = WIDE_MAIL.sub("[메일 지움]", EMAIL.sub("[메일 지움]", v))
     return scrub_account(PHONE_WIDE.sub("[전화 지움]", scrub_phone(v)))
 
+# 글 속의 지역번호 없는 전화('문의 : 111-2222', '행정실(111-2222)'). 책 번호와 지번, 범위(500-1500)와 꼴이 같아 안내 말이 앞에 있거나 글 칸일 때만 본다(2027-01-01 수집 점검)
+_NEAR_NUM = r"(?!(?:19|20)\d\d-)[2-9]\d{2,3}-\d{4}"
+LOCAL = re.compile(rf"(?<![\dA-Za-z./~_-]){_NEAR_NUM}(?![\d×-]| ?(?:번지|호|점|명|원|권|년|rpm|mm))", re.I)
+LOCAL_CALL = re.compile(r"(?:문\s*의(?:처|사항)?|전화|연락처?|연락 ?바랍니다|☎|☏|\bTEL|\bFAX|팩스|(?:교장|교무|행정|어린이)실|[가-힣]팀|담당자?|주무관)[^\d가-힣]{0,8}(?:\d{3,4}-\d{4}[^\d가-힣]{1,4})*$", re.I)
+LOCAL_COL = re.compile(r"내용|문의|유의|코멘트|검색어|키워드|^담당$|행정실|교무실|공지|안내|사유|비고|설명|협조|정보$|게시글")
+LOCAL_SKIP = re.compile(r"청구|서명|도서|저자|주소|지번|소재지|ADDR|ISSN|ISBN|페이지|규격|모델|권호|term|목차|초록|주제|출처|참고|교재|직무", re.I)
+BLANK_HEAD = re.compile(r"칸\d+$")   # 머리글이 비어 우리가 붙인 이름
+
+
+def scrub_local(v, col=""):
+    if not isinstance(v, str) or "-" not in v or LOCAL_SKIP.search(str(col)) and not re.search("[☎☏]", v):
+        return v
+    wide = LOCAL_COL.search(str(col)) or BLANK_HEAD.match(str(col)) and SHORT_PHONE.fullmatch(v)
+    return LOCAL.sub(lambda m: "[전화 지움]" if wide or LOCAL_CALL.search(v[max(0, m.start() - 60):m.start()]) else m[0], v)
+
+
 
 def scrub_account(v):
     """은행 이름이나 '계좌' 뒤의 계좌번호와, 그 앞뒤에 붙은 예금주 이름을 지운다. 날짜와 사업자번호는 계좌가 아니다."""
@@ -570,7 +586,7 @@ def clean(rows, pk, name=""):
     if lost_head(cols):
         return [], cols, 0, "머리글이 없어 학생 수 칸을 가릴 수 없음"
     keep = [c for c in cols if not DROP.search(str(c)) and not wordy(rows, c)]
-    out = [{k: scrub_names(scrub(r.get(k, "")), k) for k in keep} for r in rows]
+    out = [{k: scrub_names(scrub_local(scrub(r.get(k, "")), k), k) for k in keep} for r in rows]
     if not NEAR_SKIP.search(name):
         out = [{k: scrub_near(v) for k, v in r.items()} for r in out]
     out = [{k: MAIL_WIDE.sub("[메일 지움]", v) if isinstance(v, str) and "@" in v and "홈페이지" in str(k) else v for k, v in r.items()} for r in out]
