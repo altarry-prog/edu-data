@@ -377,6 +377,26 @@ class Files(unittest.TestCase):
         self.assertEqual(self.go(web(ok), today="2026-12-31")["이번에 본 것"], 1)
         self.assertEqual(self.states()["2"], "성공")
 
+    def test_blocked_portal_stops_and_keeps_state(self):
+        """포털이 통째로 안 열리면 세 건에서 멈추고 앞 상태를 그대로 둔다. 자료만 고장이면 끝까지 간다."""
+        ok = {p: "학교명\n가초\n".encode() for p in "12345"}
+        self.cat("12345")
+        only = web(ok, broken="1234")
+        self.assertEqual(self.go(lambda u, *a, **k: b"ok" if u == pf.HOME else only(u, *a, **k))["이번에 본 것"], 5)
+        was = self.states()
+        self.assertEqual(was, {**dict.fromkeys("1234", "실패"), "5": "성공"})
+        tried = []
+
+        def dead(url, *a, **k):
+            tried.append(url)
+            raise OSError("timed out")
+        m = self.go(dead, today="2027-01-20")
+        self.assertEqual((m["이번에 본 것"], m["남은 것"], m["이어 달리기"], len(tried)), (0, 4, False, 4))
+        self.assertIn("막힌", m["멈춘 까닭"])
+        self.assertEqual(self.states(), was)
+        self.assertEqual(self.go(web(ok), today="2027-01-21")["이번에 본 것"], 4)   # 7일을 기다리지 않는다
+        self.assertEqual(set(self.states().values()), {"성공"})
+
     def test_meta_has_years_and_codes(self):
         self.cat("1")
         self.go(web({"1": "학교명,학년도,시군구코드\n가초,2021,41190\n나초,2023,\n".encode()}))

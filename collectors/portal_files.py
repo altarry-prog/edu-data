@@ -6,6 +6,7 @@
 - 올리기 전에 표마다 줄 하나가 무엇인지 본다(unit.py). 사람이거나 무엇인지 모르면 올리지 않는다.
 - 이용조건이 변경금지(3, 4유형)이거나 비어 있으면 정리본을 올리지 않고 원천 주소만 적는다.
 - 이어받기: data/portal/_state.csv. 원천 수정일이 같으면 다시 받지 않는다. 실패는 7일 뒤 다시.
+- 세 건 이어 실패하면 포털 첫 화면을 열어 본다. 그것도 안 열리면 원천이 막힌 것이라 멈추고, 이어진 실패는 적지 않는다(다음 실행이 다시 받는다).
 - 거르기가 멀쩡한 값을 지웠던 자료는 catalog/recheck.json 의 "다시 받기" 에 적으면 맨 먼저 한 번 다시 받는다(상태표의 판이 같으면 끝난 것).
 사용: python3 collectors/portal_files.py [--minutes 100] [--max 0]
 """
@@ -43,6 +44,7 @@ BIG = 100 * 1024              # 정리본이 이보다 크면 Release 에 둔다
 FULL = 400 * 1024 * 1024       # data/ 가 이만큼 차면 멈춘다(저장소 한도 500MB)
 RETRY_DAYS, ITEM_SEC = 7, 300
 DOWNLOAD = "https://www.data.go.kr/download/"
+HOME = "https://www.data.go.kr/"
 
 
 class TooLong(BaseException):
@@ -257,6 +259,16 @@ def due(c, s, today, redo=("", ())):
     return (dt.date.fromisoformat(today) - dt.date.fromisoformat(s["수집일"])).days >= RETRY_DAYS
 
 
+def opens(http):
+    """포털 첫 화면이 열리나. 자료마다 난 고장과 원천이 통째로 막힌 것을 가른다."""
+    try:
+        with limit(ITEM_SEC):
+            http(HOME)
+        return True
+    except (Exception, TooLong) as e:  # noqa: BLE001
+        return bool(getattr(e, "code", None))   # 오류 화면이라도 답은 왔다. 막힌 것은 아니다
+
+
 def run(root=ROOT, http=fetch.http, minutes=100, max_n=0, today=None, delay=0.5, log=print, clock=time.monotonic, full=FULL):
     today = today or dt.date.today().isoformat()
     out = os.path.join(root, "data", "portal")
@@ -267,6 +279,7 @@ def run(root=ROOT, http=fetch.http, minutes=100, max_n=0, today=None, delay=0.5,
     todo = sorted((c for c in cand if due(c, state.get(c["pk"]), today, redo)),
                   key=lambda c: (c["pk"] not in redo[1], c["pk"] in state))   # 다시 받을 것, 처음 받는 것, 고쳐진 것 순서. 그 안은 목록 그대로
     size, t0, done, row, note = folder_size(os.path.join(root, "data")), clock(), 0, 0, ""
+    failed = []   # 이어진 실패: (번호, 앞 상태)
     log(f"후보 {len(cand)}, 이번에 볼 것 {len(todo)}, data {size // 1048576}MB")
     for c in todo[:max_n or None]:
         if clock() - t0 > minutes * 60:
@@ -289,12 +302,15 @@ def run(root=ROOT, http=fetch.http, minutes=100, max_n=0, today=None, delay=0.5,
             state[c["pk"]] = st
         done += 1
         row = row + 1 if st["상태"] == "실패" else 0
+        failed = failed + [(c["pk"], old)] if row else []
         log(f"{st['상태']:<6} {str(st.get('건수', '')):>7} {c['기관'][:12]} | {c['자료'][:44]} {st['비고'][:50]}")
-        if row >= 25:   # 포털이 통째로 안 열리는 때: 남은 것을 모두 실패로 적지 않게 멈추고, 이어진 실패는 지운다
-            for x in todo[done - row:done]:
-                if state.get(x["pk"], {}).get("상태") == "실패":
-                    del state[x["pk"]]
-            note = "연달아 25건 실패, 원천이 막힌 것으로 보고 멈춤"
+        if row >= 25 or (row and row % 3 == 0 and not opens(http)):   # 포털이 통째로 안 열리는 때: 실패로 적지 않고 앞 상태로 되돌린 뒤 멈춘다
+            for pk, was in failed:
+                if was:
+                    state[pk] = was
+                else:
+                    state.pop(pk, None)
+            note = f"연달아 {row}건 실패, 원천이 막힌 것으로 보고 멈춤"
             done -= row
             break
         time.sleep(delay)
