@@ -727,10 +727,38 @@ class World(unittest.TestCase):
         self.assertEqual(world.links(["eleves", "filles", "variation", "code"], rows, {0}), [])
         self.assertEqual(world.links(["eleves", "filles", "garcons", "code"], rows, set()), [])
 
+    def test_sums_in_columns_named_after_a_year(self):
+        """이름에 해가 들어도 값이 사람 수면 덧셈에 넣고, 값이 해면 뺀다(2026-12-31 수집 점검: cap_1ere_annee_filles, 人數(107學年度新增))."""
+        rows = [[str(2020 + i % 5), str(3 * i + 41), str(i + 12), str(2 * i + 29)] for i in range(30)]
+        self.assertEqual(world.links(["annee", "cap_1ere_annee", "cap_1ere_annee_filles", "cap_1ere_annee_garcons"], rows, {2, 3}), [[2, 3, 1]])
+        rows = [[str(107 + i % 3), r[1], r[2], r[3]] for i, r in enumerate(rows)]
+        self.assertEqual(world.links(["學年度", "人數(107學年度新增)-小計", "人數(107學年度新增)-男", "人數(107學年度新增)-女"], rows, {2, 3}), [[2, 3, 1]])
+        self.assertTrue(world.is_year("time_year", [2024, None, 202526]))
+        rows = [[str(1950 + 2 * i), str(950 + i), str(1000 + i)] for i in range(30)]   # 해와 우연히 맞는 덧셈은 보지 않는다
+        self.assertEqual(world.links(["year", "a", "b"], rows, {1, 2}), [])
+
+    def test_sums_seldom_all_visible(self):
+        """세 칸이 함께 보이는 줄이 드물어도 덧셈을 찾는다(2026-12-31 수집 점검: 영국 학교별 특수교육 학생 수)."""
+        rows = [["<10", str(11 + i % 9), str(13 + i % 9), str(60 + i % 50), "20"] for i in range(3000)]
+        for i in range(0, 3000, 300):
+            rows[i] = [str(10 + i // 300), "14", str(24 + i // 300), "<10", "<10"]   # 다 보이는 줄은 다른 칸이 가려져 있다
+        self.assertEqual(world.links(["ehc", "support", "either", "pupils", "eal"], rows, {0, 1, 2, 3, 4}), [[0, 1, 2]])
+
     def test_french_sex_columns(self):
         go = lambda t: gzip.decompress(world.tidy(t.encode(), ",", True, (), True)[0]).decode().split("\r\n")[1]  # noqa: E731
         self.assertEqual(go("numero_college,3eme_filles,3emes_garcons,taux_filles\nA,3,24,5\n"), "A,<10,24,5")
         self.assertEqual(go("academie,3eme_filles\nA,3\n"), "A,3")   # 학교 칸이 없는 시도 표
+
+    def test_french_level_columns(self):
+        """학년, 외국어, 특수학급마다의 학생 수도 가린다(2026-12-31 수집 점검)."""
+        for c in ("2ndes_gt_lv1_allemand", "1eres_pro", "nombre_de_6emes_ulis", "nombre_total_de_5emes", "terminales_sthr", "cap_en_1_an_services", "bma_1ere_annee", "eff_2nde", "nb6esegpa",
+                  "nb3egretard", "nbdima", "02_hist_geo_geopolitique", "participants_dictincts", "certifies", "certified_learner_count"):
+            self.assertTrue(world.FR_LEVEL.search(c), c)
+        for c in ("nbetab", "nb2etab", "rentree_scolaire", "region", "numero_ed", "capacite", "code_departement", "nbenseignants", "taux_acces_2nde", "sessions_finalisees", "2nd_cycle", "participation"):
+            self.assertFalse(world.FR_LEVEL.search(c), c)
+        go = lambda t: gzip.decompress(world.tidy(t.encode(), ",", True, (), True)[0]).decode().split("\r\n")[1]  # noqa: E731
+        self.assertEqual(go("numero_college,nombre_de_6emes_ulis,taux_acces_2nde\nA,3,5\n"), "A,<10,5")
+        self.assertEqual(go("academie,nombre_de_6emes_ulis\nA,3\n"), "A,3")   # 학교 칸이 없는 시도 표
 
     def test_reclean_same(self):
         self.assertTrue(reclean.same(gzip.compress(b"a,b\n"), b"a,b\n"))

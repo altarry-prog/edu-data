@@ -1,11 +1,32 @@
 {
  "설명": "이미 올린 표 가운데 지금 규칙으로 다시 거를 것(collectors/reclean.py). 새로 더하면 판을 올린다. \"다시 받기\" 는 거르기가 멀쩡한 값을 지워서 원천에서 다시 받아야 하는 자료이고, 번호를 더하면 그 안의 판을 올린다(collectors/portal_files.py). 그 안의 world 는 '날짜' 보다 앞서 본 해외 표를 다시 받는 것(collectors/world.py). \"남은 Release\" 는 표가 본문으로 옮겨 간 뒤 Release 에 남은 옛 파일이고 안내 한 줄로 덮는다",
- "판": "2026-12-31-1",
- "portal": [
-  "15171344",
-  "15175018"
- ],
- "world": {},
+ "판": "2026-12-31-2",
+ "portal": [],
+ "world": {
+  "taiwan": [
+   "26230_0",
+   "9623_4",
+   "9622_4"
+  ],
+  "netherlands": [
+   "7a7ba341-1a01-47ed-9b94-c7f4aa478e88",
+   "f27c0d5c-59a0-41b9-b23f-f3a7ee03d4ba"
+  ],
+  "france": [
+   "fr-en-effectifs-specialites-triplettes-1ere-generale",
+   "fr-en-pix_certification_pix_inscription_et_passation_par_eple",
+   "fr-en-lycee_pro-effectifs-niveau-sexe-lv",
+   "fr-en-pix_certifications_par_classes",
+   "fr-en-lycee_gt-effectifs-niveau-sexe-lv",
+   "fr-en-indicateurs-de-resultat-des-lycees-pro_v2",
+   "fr-en-indicateurs-de-resultat-des-lycees-gt_v2",
+   "fr-en-colleges-ep",
+   "fr-en-college-effectifs-niveau-sexe-lv"
+  ],
+  "uk": [
+   "019afee4-ba17-73cb-85e0-f88c101bb734"
+  ]
+ },
  "다시 받기": {
   "판": "2026-12-31-1",
   "까닭": "한 줄이 교육 한 회인데 사람 기록으로 보아 안 올린 것(표를 직접 보고 row_unit.json 에 적음)",
