@@ -46,7 +46,7 @@ _KID = r"학생|원아|유아|아동|재학|재적|입학|졸업|진학|취학|�
 SURE = re.compile(rf"(?:{_KID}).*(?:수|인원|명|자|생|아|계|남|여)(?:\(.*\))?$|^(?:{_KID})")
 GENERIC = re.compile(r"^(?:남|여|남자|여자|계|합계|총계|소계|전체|인원|인원수|총인원|명수|현원|지원건수|정원[내외]_?변동)(?:\(명\))?$|^(?:만\s*)?\d\s*(?:학년|세)|"
                      r"_(?:남|여|계)$|(?:학생|장애)$|(?:참여|현재|재실)\s*인원(?:\s*계)?$")
-NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|(?<!지원)건수|개소|면적|금액|비용|단가|예산|비율|(?<!자)율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원(?![내외](?:_|변동|$))|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|수용(?!\s*(?:학생|원아|유아|아동))")
+NOT = re.compile(r"학급\s*수|학교\s*수|교실|교원|교사|교직원|직원|(?<!지원)건수|개소|면적|금액|비용|단가|예산|비율|(?<!자)율|률|번호|코드|연도|년도|일자|날짜|기간|시간|평균|당\s|정원(?![내외](?:_|변동|$))|순위|점수|구분|주소|기관수|시설수|개수|모집|지원자|결원|수용(?!\s*(?:\(?예정\)?\s*)?(?:학생|원아|유아|아동))")
 CTX = re.compile(rf"{_KID}|학년|학급|대학\(원\)생|장학[금생]|장학사업")
 AID = re.compile(r"(?:대출|수혜|누적관리)인원수?(?:\(명\))?$|지원인원\(건수\)$|^(?:멘티|선발자)\s*수$")   # 장학금과 학자금 대출을 받은 학생 수. 입시의 지원 인원은 아니다
 VALUE = re.compile(r"^(?:값|수|수치|수치값|데이터|데이터값|통계값|인원|인원수|명|data|value)(?:\(명\))?$", re.I)
@@ -229,6 +229,22 @@ def _deep(c):
     return False
 
 
+GAP = re.compile(r"결원(?:\s*수)?(?:\(명\))?$")   # 결원은 빈자리이지 학생이 아니라 1~9 도 둔다. 다만 정원에서 빼면 현원이 나온다
+
+
+def hide_gap(r, cc):
+    """현원을 가린 학년의 결원을 가린다(정원 27, 현원 '<10', 결원 18 이면 9 가 나온다). '1학년 결원' 과 앞말이 같은 학생 수 칸을 짝으로 본다. 더 가린 수를 돌려준다."""
+    n = 0
+    for c in r:
+        m = GAP.search(str(c))
+        if m and str(r[c] or "").strip() not in ("", HID):
+            head = str(c)[:m.start()].strip()
+            if any(str(k).startswith(head) and r.get(k) in (LOW, HID) for k in cc):
+                r[c] = HID
+                n += 1
+    return n
+
+
 def count_cols(cols, name=""):
     ctx = CTX.search(name) or any(CTX.search(str(c)) for c in cols)
     inst = any(INST.search(str(c).strip()) for c in cols)
@@ -357,6 +373,8 @@ def mask_small(rows, name=""):
             if any(r.get(c) == LOW for c in rule["칸"]):
                 (rows[i],), m = mask_listed([r], rule)
                 n += m
+    if any(GAP.search(str(c)) for c in cols):
+        n += sum(hide_gap(r, cc) for r in rows)
     return rows, n
 
 
@@ -441,7 +459,7 @@ def mask_listed(rows, rule):
                     break
                 seen |= near
                 at = near & hid & fixed
-    if len(rows) == 1 and len(added) > 1 and not look()[1]:   # 여러 칸을 가렸으면 도로 보여도 되는 것을 큰 것부터 되돌린다
+    if len(added) > 1 and len(rows) * len(cols) <= 3000 and not look()[1]:   # 여러 칸을 가렸으면 도로 보여도 되는 것을 큰 것부터 되돌린다(세로로 얽힌 큰 표는 오래 걸려 뺀다)
         for i, c, v in sorted(added, key=lambda x: -number(x[2])):
             rows[i][c] = v
             if look()[1]:
@@ -452,6 +470,23 @@ def mask_listed(rows, rule):
                 if r.get(c):
                     r[c] = HID
     return rows, sum(r.get(c) in (LOW, HID) for r in rows for c in cols) - n
+
+
+def hide_rate(old, new, rule):
+    """비율에서 분모를 되짚을 수 있는 줄의 비율을 가린다. 분모 칸을 빼고 올리는 표에서, 비율과 분자로 셈한 분모가 앞뒤로 1 넘게 열려 있을 때만 둔다. 더 가린 수를 돌려준다."""
+    rate, top, base = rule["비율"], rule["분자"], rule["분모"]
+    n = 0
+    for o, r in zip(old, new):
+        v = str(o.get(rate) or "").strip()
+        k, t = number(o.get(top)), number(o.get(base))
+        if base not in o or not k or not re.fullmatch(r"\d+(?:\.\d+)?", v):   # 분모를 이미 뺀 표는 그때 본 것
+            continue
+        half = 0.5 * 10 ** -len(v.partition(".")[2])
+        x = float(v)
+        if t is None or 100 * k / (x + half) > t - 1 or x > half and 100 * k / (x - half) < t + 1:
+            n += r[rate] != HID
+            r[rate] = HID
+    return n
 
 
 RAW = re.compile(r"raw\s*data|원\s*자료|원시\s*(?:자료|데이터)|마이크로\s*데이터|표본\s*조사", re.I)
@@ -546,7 +581,13 @@ def clean(rows, pk, name=""):
     if hide:
         gone, out = gone + hide, [{k: v for k, v in r.items() if k not in hide} for r in out]
     rule = listed().get(str(pk))
+    was = out
     out, n = mask_listed(out, rule) if rule else mask_small(out, name)
+    if rule and "되짚는 비율" in rule:
+        n += hide_rate(was, out, rule["되짚는 비율"])
+    drop = [c for c in (rule or {}).get("뺄 칸", []) if c in keep]
+    if drop:
+        gone, out = gone + drop, [{k: v for k, v in r.items() if k not in drop} for r in out]
     return out, [c for c in cols if c not in keep or c in gone], n, ""
 
 

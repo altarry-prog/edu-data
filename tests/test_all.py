@@ -1123,7 +1123,9 @@ class KidCols(unittest.TestCase):
     def test_listed_table(self):
         got, n = clean.mask_listed(self.rows(["전체", "60", "45", "105", "50"], ["1학년", "5", "20", "25", "50"], ["2학년", "25", "12", "37", "50"], ["3학년", "30", "13", "43", "50"]), self.RULE)
         g = [[r[c] in ("<10", "가림") for c in ("가", "나", "계")] for r in got]
-        self.assertEqual(g[1:3], [[True, True, True], [True, True, False]])   # 1학년만 가리면 2학년의 덧셈으로 5가 되짚힌다
+        self.assertEqual(g[1:3], [[True, True, False], [True, True, False]])   # 1학년만 가리면 2학년의 덧셈으로 5가 되짚힌다. 1학년의 계는 도로 보여도 된다
+        can = [a for a in range(1, 10) if min(25 - a, 60 - 30 - a, 45 - 13 - (25 - a)) >= 10]   # 보이는 칸만으로 셈한 1학년 '가'
+        self.assertGreater(len(can), 1)
         self.assertEqual((n, got[1]["가"], got[1]["율"]), (sum(map(sum, g)), "<10", "가림"))
 
     def test_ghost_cells(self):
@@ -1136,6 +1138,34 @@ class KidCols(unittest.TestCase):
         self.assertEqual(got, [{"계": "23", "여": "가림"}, {"계": "50", "여": "20"}])
         rule = {"칸": ["여", "합"], "묶음": [["남", "여", "계"], ["여", "?합"]]}   # 이 표에 합계 칸이 없는 묶음은 보지 않는다
         self.assertEqual(clean.mask_listed([{"여": "3", "합": "12"}], rule)[0], [{"여": "<10", "합": "12"}])
+
+    def test_vacancy_is_not_a_child(self):
+        """결원은 학생 수가 아니라 1~9 도 두지만, 현원을 가린 학년의 결원은 정원에서 빼면 현원이 나와 가린다(2026-12-31)."""
+        r = {"학교명": "가중", "1학년 정원": "27", "1학년 현재인원": "9", "1학년 결원": "18", "2학년 정원": "116", "2학년 현재인원": "109", "2학년 결원": "7", "특수학급 정원": "6", "특수학급 현재인원": "9", "특수학급 결원": "-3"}
+        got = clean.mask_small([r])[0][0]
+        self.assertEqual([got[k] for k in r], ["가중", "27", "<10", "가림", "116", "109", "7", "6", "<10", "가림"])
+        got = clean.mask_small([{"학교명": "가고", "1학년정원": "5", "1학년현원": "5", "1학년결원": "0"}])[0][0]   # 결원이 0 이면 현원은 정원과 같다
+        self.assertEqual((got["1학년현원"], got["1학년결원"]), ("<10", "가림"))
+        self.assertEqual(clean.mask_small([got])[0][0], got)   # 다시 걸러도 그대로
+
+    def test_planned_seats_are_children(self):
+        c = "학생 수용 현황 > 2. 수용{}학생 수 > 6학년"
+        for x in (" 예정 ", "(예정) ", " "):
+            self.assertEqual(clean.mask_small([{"시군구": "가구", c.format(x): "3"}])[0][0][c.format(x)], "<10", x)
+
+    def test_base_hidden_in_rate(self):
+        """다른 표와 이으면 가린 수가 나오는 분모 칸은 빼고, 비율에서 그 분모가 도로 나오는 줄은 비율도 가린다(2026-12-31)."""
+        rule = {"칸": ["계", "재적"], "함께": ["율"], "되짚는 비율": {"비율": "율", "분자": "계", "분모": "재적"}, "뺄 칸": ["재적"]}
+        rows = [{"학교명": "가대", "계": "20", "재적": "106", "율": "18.9"}, {"학교명": "나대", "계": "12", "재적": "1000", "율": "1.2"}, {"학교명": "다대", "계": "0", "재적": "50", "율": "0"}]
+        old, clean.listed = clean.listed, lambda: {"9": rule}
+        try:
+            got, gone, _, _ = clean.clean(rows, "9")
+            again = clean.clean(got, "9")[0]
+        finally:
+            clean.listed = old
+        self.assertEqual([r["율"] for r in got], ["가림", "1.2", "0"])
+        self.assertTrue("재적" in gone and all("재적" not in r for r in got))
+        self.assertEqual(again, got)
 
     def test_covered_is_ten_or_more(self):
         """'가림' 은 늘 10 이상이다. 계가 11 이면 '<10' 이 1 로 나오므로 계도 가린다(2026-12-30)."""
