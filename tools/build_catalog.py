@@ -352,6 +352,20 @@ def copies(index, notes):
     return index
 
 
+def carry(index, old):
+    """줄을 안 읽는 큰 표(Release)는 '연도 범위' 와 '두 번 세는 줄' 을 문화 쪽 사본에서 옮긴다(copies). 사본만 새로 받아져 줄 수가 달라지면 옮길 데가 없어지므로,
+    우리 표가 그대로면(받은 날과 건수가 같음) 앞 판의 값을 지킨다. 우리 표가 새로 받아졌으면 지키지 않는다."""
+    was = {(r["저장소"], r["폴더"]): r for r in old}
+    for r in index:
+        o = was.get((r["저장소"], r["폴더"]))
+        if not o or r["저장소"] != "edu-data" or r["상태"] != "성공" or any(str(o.get(c)) != str(r[c]) for c in ("상태", "수집일", "건수")):
+            continue
+        if r["연도 범위"] == ONE_TIME and re.match(r"(?:19|20)\d\d", o.get("연도 범위") or ""):
+            r["연도 범위"] = o["연도 범위"]
+        r["두 번 세는 줄"] = r["두 번 세는 줄"] or o.get("두 번 세는 줄") or ""
+    return index
+
+
 def shut_repos(index):
     """저장소가 비공개인 자료는 원천 조건이 '예' 여도 '예' 로 두지 않는다. 다른 판정(사람 단위 등)은 그대로. copies 뒤에 부른다."""
     for r in index:
@@ -606,7 +620,7 @@ def build(root, repos, private="", today=None, log=print):
     BLOTTED.clear()
     old = S.load_csv(os.path.join(cat, "index.csv"))
     index = portal_rows(root, places) + world_rows(root) + culture_rows(repos, places)
-    shut_repos(copies(index, S.load_json(row_unit.RULES)))
+    shut_repos(carry(copies(index, S.load_json(row_unit.RULES)), old))
     cmp_ = compare(root, index)
     schools = school_region(S.standard(root, S.SCHOOL, local)[0], codes)
     meal = [r for f in sorted(glob.glob(os.path.join(root, "data", "portal", "15048978", "[0-9]*.csv.gz"))) for r in read(f)]
