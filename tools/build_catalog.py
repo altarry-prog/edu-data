@@ -145,6 +145,8 @@ def one_row(name, rows, pk="", i=0, noted=""):
 
 COURSE = re.compile(r"(?:강좌|강의|과정|교육|프로그램|행사|과목|연수|체험|훈련|차수|일정|수강상세)(?:명|이름|제목)$|(?:교육과정|교육프로그램|강좌|프로그램)$|^LCTRE_NM$")
 WHEN = re.compile(r"시작|개강|종강|기간|일시|교육일|강의일|차수|기수|회차|정원|모집|접수|^EDC_START_DAY$")
+STARTS = re.compile(r"(?:시작|개강|종료|종강)(?:일|일자|일시|날짜)$|^(?:교육|강의|강좌|행사|운영|연수|훈련)일시$")   # 접수와 신청의 때는 아래에서 뺀다
+LESSON_ID = re.compile(r"(?:강좌|강의)(?:아이디|ID|번호|코드)$", re.I)
 CLUB = re.compile(r"^(?:학습)?동아리(?:명|이름|명칭)$")
 PLACE = re.compile(r"^(?:시설|교육관|기관|수련관|도서관|학교|센터|박물관)명$")
 
@@ -158,6 +160,8 @@ def refine(kind, cols, rows=None):
     place = any(PLACE.match(n) for n in names)
     if kind in ("집계", "과정과 행사") and CLUB.search(next((n for n in names if not row_unit.ID.search(n)), "")) and not any(re.search("수상|대회", n) for n in names):
         return "기관과 시설"   # 동아리 하나가 한 줄. 회원 수가 있어도 센 표가 아니다
+    if kind == "집계" and course and (any(STARTS.search(n) and not re.search("접수|신청", n) for n in names) or LESSON_ID.search(next(iter(names)))):
+        return "과정과 행사"   # 첫 칸이 기관 이름이어도 강좌마다 여는 날이 있거나 강좌 번호로 시작하면 한 줄이 강좌 하나
     if kind in ("집계", "기관과 시설") and course and any(WHEN.search(n) for n in names) and (kind == "집계" or "LCTRE_NM" in names) and not PLACE.match(next(iter(names))):
         return "과정과 행사"
     if kind == "과정과 행사" and place and not course and not any(re.search(r"강좌|강의|과정|교육(?!관)|프로그램|행사|수강|과목|연수|체험|시험|자격|훈련|공연|전시|대회|학습|동아리|축제|캠프", n) for n in names):
@@ -208,6 +212,12 @@ def spread(fn, jobs):
         return pool.map(fn, jobs, chunksize=16)
 
 
+def base_day(m, path=None):
+    """기준일. 포털 목록의 날짜(수정일)와 표의 날짜가 다른 것은 catalog/row_unit.json '기준일 본 것' 을 따른다. 원본이 바뀌면(sha256) 따르지 않는다."""
+    told = (S.load_json(path or row_unit.RULES).get("기준일 본 것") or {}).get(m["번호"]) or {}
+    return told["기준일"] if told and told["원본 sha256"] == m.get("원본 sha256") else m["기준일"]
+
+
 def portal_row(job):
     p, places = job
     m, d = S.load_json(p), os.path.dirname(p)
@@ -238,7 +248,7 @@ def portal_row(job):
     if closed and row_unit.PERSON not in found:
         can = "아니오(줄 하나가 무엇인지 모름)" if row_unit.UNKNOWN in found else "아니오(작은 학생 수를 못 가림)"
     return {"이름": m["자료"], "기관": m["제공기관"], "갈래": m["갈래"], "원천": m["원천"], "저장소": "edu-data", "폴더": "data/portal/" + m["번호"],
-                "상태": state, "수집일": m["수집일"], "기준일": m["기준일"], "건수": S.num(m["건수"]) - lost, "줄 하나": kinds(found), "공간 단위": u or (("사람" if row_unit.PERSON in found else UNREAD) if closed else ""), "연도 범위": y,
+                "상태": state, "수집일": m["수집일"], "기준일": base_day(m), "건수": S.num(m["건수"]) - lost, "줄 하나": kinds(found), "공간 단위": u or (("사람" if row_unit.PERSON in found else UNREAD) if closed else ""), "연도 범위": y,
                 "코드가 붙은 줄": 0 if closed and c == "" else c, "시군구를 아는 줄": known_rows(d), "이용조건": m["이용조건"], "공개 가능 여부": can, "두 번 세는 줄": both or ""}
 
 
