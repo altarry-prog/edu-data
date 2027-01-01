@@ -86,7 +86,7 @@
    "건수": 4796,
    "줄 하나": "집계",
    "뺀 칸": [],
-   "가린 칸": 5291,
+   "가린 칸": 5503,
    "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-1/15077331_3.csv.gz",
    "칸": [
     "시도",
@@ -139,7 +139,7 @@
     "교원수 > 강사 > 남",
     "교원수 > 강사 > 여"
    ],
-   "가린 칸": 49857,
+   "가린 칸": 53456,
    "파일": "https://github.com/altarry-prog/edu-data/releases/download/portal-1/15077331_4.csv.gz",
    "칸": [
     "시도",

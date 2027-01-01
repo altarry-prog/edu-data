@@ -41,8 +41,8 @@
 27274_1,中小學及幼兒園教師參與進修活動平均研習時數在教育階段與年齡層之情況,2025-12-19 16:28:21,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/27274,성공,72,536,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/27274_1.csv.gz,,0,,2026-12-23,
 27274_2,中小學及幼兒園教師參與進修活動平均研習時數在教育階段與年齡層之情況,2025-12-19 16:28:21,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/27274,성공,207,3878,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/27274_2.csv.gz,,0,,2026-12-23,
 28587_0,互助教保服務中心名錄,2026-12-01 10:35:12,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/28587,성공,766,18933,본문,電話,0,,2026-12-23,
-28582_0,偏遠地區國中小名錄,2026-07-23 18:28:56,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/28582,성공,12337,449306,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/28582_0.csv.gz,電話,19710,,2026-12-23,
-28582_1,偏遠地區國中小名錄,2026-07-23 18:28:56,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/28582,성공,495,5781,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/28582_1.csv.gz,,1193,,2026-12-23,
+28582_0,偏遠地區國中小名錄,2026-07-23 18:28:56,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/28582,성공,12337,448771,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/28582_0.csv.gz,電話,20097,,2026-12-23,집계
+28582_1,偏遠地區國中小名錄,2026-07-23 18:28:56,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/28582,성공,495,5661,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/28582_1.csv.gz,,1245,,2026-12-23,집계
 27195_0,師資培育之大學一覽表,2025-12-19 16:29:19,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/27195,성공,49,699,본문,,0,,2026-12-23,
 27195_1,師資培育之大學一覽表,2025-12-19 16:29:19,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/27195,성공,50,700,본문,,0,,2026-12-23,
 31442_0,國民中小學進修部(補校)概況—按設立別分,2026-07-23 18:06:26,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/31442,성공,262,2161,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/31442_0.csv.gz,,0,,2026-12-23,
@@ -200,12 +200,12 @@
 11167_114,教育部青年發展署宣導相關廣告執行情形表,2026-11-11 09:27:19,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/11167,성공,4,934,본문,,0,,2026-12-23,
 11167_115,教育部青年發展署宣導相關廣告執行情形表,2026-11-11 09:27:19,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/11167,성공,3,794,본문,,0,,2026-12-23,
 11167_116,教育部青年發展署宣導相關廣告執行情形表,2026-11-11 09:27:19,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/11167,성공,5,1105,본문,,0,,2026-12-23,
-9633_0,高級中等學校應屆畢業生未升學未就業情形(按群別分）,2026-07-01 11:07:03,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9633,성공,1718,46160,본문,,4511,,2026-12-23,
+9633_0,高級中等學校應屆畢業生未升學未就業情形(按群別分）,2026-07-01 11:07:03,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9633,성공,1718,28948,본문,,8954,,2026-12-23,집계
 9621_0,大專校院各校科系別概況,2026-02-04 16:34:01,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9621,성공,118000,1410833,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9621_0.csv.gz,,39889,,2026-12-23,
 9623_0,大專院校各科系所學生數,2026-02-02 15:49:57,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9623,성공,17879,343549,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9623_0.csv.gz,,91627,,2026-12-23,집계
 9623_2,大專院校各科系所學生數,2026-02-02 15:49:57,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9623,성공,64511,1102867,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9623_2.csv.gz,,351188,,2026-12-23,집계
 9623_4,大專院校各科系所學生數,2026-02-02 15:49:57,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9623,성공,15377,285553,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9623_4.csv.gz,,86758,,2026-12-23,집계
-9625_0,高級中等學校應屆畢業生升學情形(按設立別分）,2026-07-01 10:51:01,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9625,성공,354,29282,본문,,1338,,2026-12-23,
+9625_0,高級中等學校應屆畢業生升學情形(按設立別分）,2026-07-01 10:51:01,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9625,성공,354,24756,본문,,2553,,2026-12-23,집계
 9794_0,青年發展事務財團法人基金會名錄,2024-08-12 16:40:40,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9794,성공,34,6758,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9794_0.csv.gz,聯絡電話 | 董事長,0,,2026-12-23,
 33506_0,中等以下各級學校僑生、港澳生及畢業生人數—按性別、校別與僑居地別分,2026-07-23 11:30:24,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/33506,성공,6544,56021,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/33506_0.csv.gz,,8261,,2026-12-23,
 33513_1,大專校院原住民學生及畢業生人數—按年級別、等級別與性別分,2026-05-05 13:48:52,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/33513,성공,262,3528,본문,,419,,2026-12-23,
@@ -223,7 +223,7 @@
 25694_0,大學校院原住民專班核定外加名額,2024-12-31 17:00:04,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/25694,성공,26,619,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/25694_0.csv.gz,,0,,2026-12-23,
 24393_0,大專附設高級中等進修學校名錄,2026-08-12 13:41:30,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/24393,성공,21,580,본문,電話,0,,2026-12-23,
 24739_0,教育部獎勵私立大學校院校務發展計畫之各校核定經費,2024-12-31 16:55:53,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/24739,성공,44,1991,본문,,0,,2026-12-23,
-9632_0,高級中等學校應屆畢業生就業概況(按群別分),2026-07-01 11:05:08,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9632,성공,1718,97545,본문,,10339,,2026-12-23,
+9632_0,高級中等學校應屆畢業生就業概況(按群別分),2026-07-01 11:05:08,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9632,성공,1718,71271,본문,,19777,,2026-12-23,집계
 14145_0,全國大專校院學生社團評選暨觀摩活動得獎名單,2026-01-15 18:51:39,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/14145,성공,197,3019,본문,,0,,2026-12-23,
 15391_0,國中教育會考各科試題通過率,2026-09-23 11:36:37,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/15391,성공,63,797,본문,,0,,2026-12-23,
 15391_1,國中教育會考各科試題通過率,2026-09-23 11:36:37,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/15391,성공,63,839,본문,,0,,2026-12-23,
@@ -839,9 +839,9 @@
 77126_10,107年度學產基金補(捐)助明細表,2025-12-10 18:29:47,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/77126,성공,9,850,본문,,0,,2026-12-23,
 43076_0,教育部青年發展署校園講座參與人次統計表,2024-07-26 15:23:10,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/43076,성공,5,158,본문,,0,,2026-12-23,
 43144_0,教育部青年發展署青年社區參與行動計畫獲補助團隊名錄,2026-09-23 17:26:32,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/43144,성공,30,1595,본문,,0,,2026-12-23,
-26228_0,大學、技專校院各系所註冊率,2026-01-12 18:52:29,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26228,성공,75451,16438063,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26228_0.csv.gz,,37675,,2026-12-23,
+26228_0,大學、技專校院各系所註冊率,2026-01-12 18:52:29,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26228,성공,75451,16373627,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26228_0.csv.gz,,70555,,2026-12-23,집계
 26224_0,大學、技專校院各系所外籍專任教師數,2026-01-12 18:05:11,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26224,성공,5920,85264,본문,,0,,2026-12-23,
-26208_0,大學、技專校院各系所外國學生數,2026-01-12 18:07:25,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26208,성공,31864,443592,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26208_0.csv.gz,,68287,,2026-12-23,집계
+26208_0,大學、技專校院各系所外國學生數,2026-01-12 18:07:25,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26208,성공,31864,371593,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26208_0.csv.gz,,97344,,2026-12-23,집계
 41622_0,將教育部校園學術倫理教育與機制發展計畫發展之學術倫理數位課程列為研究所新生必修之大學校院名單,2023-07-31 00:06:59,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/41622,성공,105,1044,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/41622_0.csv.gz,,0,,2026-12-23,
 41626_0,教育部科學人文跨科際人才培育計畫歷年跨科際課程獲補助名單（101-104年）,2023-07-30 16:18:34,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/41626,성공,89,2994,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/41626_0.csv.gz,,0,,2026-12-23,
 43330_0,查核公立大專校院學校財務狀況結果追蹤辦理情形,2026-01-12 17:54:13,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/43330,성공,59,1266,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/43330_0.csv.gz,,0,,2026-12-23,
@@ -1023,14 +1023,14 @@
 6290_0,大專校院外籍專任教師統計－按校別、性別與職級別分,2026-02-04 16:30:54,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/6290,성공,1407,9765,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/6290_0.csv.gz,,0,,2026-12-23,
 6090_0,獨立高級中等進修學校名錄,2026-08-12 14:32:45,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/6090,성공,9,360,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/6090_0.csv.gz,電話,0,,2026-12-23,
 6630_0,青年旅遊卡資訊,2024-12-23 16:40:12,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/6630,성공,109,3925,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/6630_0.csv.gz,電話,0,,2026-12-23,
-9630_0,高級中等學校應屆畢業生未升學未就業情形(按縣市別分）,2026-07-01 11:01:15,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9630,성공,736,25287,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9630_0.csv.gz,,1849,,2026-12-23,
-9626_0,高級中等學校應屆畢業生就業概況(按設立別分),2026-07-01 10:52:37,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9626,성공,354,36037,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9626_0.csv.gz,,2499,,2026-12-23,
+9630_0,高級中等學校應屆畢業生未升學未就業情形(按縣市別分）,2026-07-01 11:01:15,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9630,성공,736,19006,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9630_0.csv.gz,,3655,,2026-12-23,집계
+9626_0,高級中等學校應屆畢業生就業概況(按設立別分),2026-07-01 10:52:37,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9626,성공,354,29316,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9626_0.csv.gz,,4693,,2026-12-23,집계
 9617_0,高級中等學校科別資料,2026-07-13 17:19:59,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9617,성공,45837,827807,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9617_0.csv.gz,,95456,,2026-12-23,
 9619_0,大專校院各校科系別畢業生數(上學年度),2026-09-29 17:37:47,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9619,성공,106204,1082091,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9619_0.csv.gz,,98615,,2026-12-23,
 9618_0,大專校院科系別正式修讀學位之大陸學生數,2026-02-04 16:32:51,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9618,성공,40427,380567,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9618_0.csv.gz,,58703,,2026-12-23,
 9618_2,大專校院科系別正式修讀學位之大陸學生數,2026-02-04 16:32:51,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9618,성공,13724,135552,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9618_2.csv.gz,,14943,,2026-12-23,
-9629_0,高級中等學校應屆畢業生就業概況(按縣市別分),2026-07-01 10:59:36,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9629,성공,736,51132,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9629_0.csv.gz,,4547,,2026-12-23,
-9631_0,高級中等學校應屆畢業生升學情形(按群別分),2026-07-01 11:02:43,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9631,성공,1719,82404,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9631_0.csv.gz,,5456,,2026-12-23,
+9629_0,高級中等學校應屆畢業生就業概況(按縣市別分),2026-07-01 10:59:36,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9629,성공,736,42495,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9629_0.csv.gz,,8081,,2026-12-23,집계
+9631_0,高級中等學校應屆畢業生升學情形(按群別分),2026-07-01 11:02:43,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9631,성공,1719,64586,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9631_0.csv.gz,,10864,,2026-12-23,집계
 15752_0,技專校院英語課程開設情形,2025-09-17 14:25:45,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/15752,성공,11689,88039,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/15752_0.csv.gz,,315,,2026-12-23,
 31437_0,各級學校概況—校數、專任教師數及職員數,2025-06-23 17:58:36,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/31437,성공,182,3669,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/31437_0.csv.gz,,0,,2026-12-23,
 31786_0,教育部認可環境教育人員認證展延研習清冊,2025-06-26 18:15:08,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/31786,실패,,,,,,URLError: <urlopen error [Errno 101] Network is unreachable>,2026-12-23,
@@ -1081,8 +1081,8 @@
 24978_3,國民小學辦理課後照顧班學校清單,2026-09-23 11:31:52,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/24978,성공,1945,16169,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/24978_3.csv.gz,,0,,2026-12-23,
 26238_0,大學、技專校院各校退學人數,2021-03-23 14:57:37,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26238,성공,8015,101777,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26238_0.csv.gz,,25633,,2026-12-23,
 26234_0,查核公立大專校院學校財務狀況結果,2026-01-08 18:49:50,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26234,성공,21,732,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26234_0.csv.gz,,0,,2026-12-23,
-26210_0,大學、技專校院各系所僑生、港澳生數,2026-01-12 18:33:54,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26210,성공,29194,420168,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26210_0.csv.gz,,97547,,2026-12-23,집계
-26230_0,大學、技專校院各校學生宿舍床位數,2026-01-12 18:04:06,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26230,성공,1560,37755,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26230_0.csv.gz,,451,,2026-12-23,집계
+26210_0,大學、技專校院各系所僑生、港澳生數,2026-01-12 18:33:54,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26210,성공,29194,349451,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26210_0.csv.gz,,126343,,2026-12-23,집계
+26230_0,大學、技專校院各校學生宿舍床位數,2026-01-12 18:04:06,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26230,성공,1560,37339,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26230_0.csv.gz,,634,,2026-12-23,집계
 26423_0,大專校院身心障礙學生甄試各校系招生相關資料,2026-01-16 16:41:58,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/26423,성공,11481,74293,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/26423_0.csv.gz,,0,,2026-12-23,
 25847_0,高級中等學校評鑑成績,2026-09-23 11:29:54,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/25847,성공,745,6616,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/25847_0.csv.gz,校長領導,0,,2026-12-23,
 9620_0,大專校院各科系所畢業生人數(上學年度),2026-09-22 11:26:42,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9620,성공,9669,85764,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9620_0.csv.gz,,7936,,2026-12-23,
@@ -1090,7 +1090,7 @@
 27013_0,高級中等以下學校及幼兒園-合格代理代課教師在任教學校所屬縣市與教育階段百分比之情況,2025-12-19 17:03:10,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/27013,성공,23,725,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/27013_0.csv.gz,,0,,2026-12-23,
 27013_1,高級中等以下學校及幼兒園-合格代理代課教師在任教學校所屬縣市與教育階段百分比之情況,2025-12-19 17:03:10,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/27013,성공,23,622,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/27013_1.csv.gz,,0,,2026-12-23,
 27013_2,高級中等以下學校及幼兒園-合格代理代課教師在任教學校所屬縣市與教育階段百分比之情況,2025-12-19 17:03:10,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/27013,성공,23,669,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/27013_2.csv.gz,,0,,2026-12-23,
-9628_0,高級中等學校應屆畢業生升學情形(按縣市別分）,2026-07-01 10:57:32,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9628,성공,736,45359,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9628_0.csv.gz,,2699,,2026-12-23,
+9628_0,高級中等學校應屆畢業生升學情形(按縣市別分）,2026-07-01 10:57:32,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9628,성공,736,38777,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9628_0.csv.gz,,5011,,2026-12-23,집계
 9624_0,大專校院各校科系別專任教師數,2026-02-04 16:29:52,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9624,성공,7745,107666,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9624_0.csv.gz,,0,,2026-12-23,
 9624_2,大專校院各校科系別專任教師數,2026-02-04 16:29:52,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9624,성공,4535,60779,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9624_2.csv.gz,,0,,2026-12-23,
 9624_4,大專校院各校科系別專任教師數,2026-02-04 16:29:52,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9624,성공,37952,628289,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan/9624_4.csv.gz,,0,,2026-12-23,
@@ -1812,8 +1812,8 @@
 9945_0,體育課好好玩-運動教案,2025-12-23 10:43:55,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9945,성공,17,369,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/9945_0.csv.gz,,0,,2026-12-24,
 9622_0,大專院校各校科系別學生數,2026-02-02 15:44:56,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9622,성공,29493,601663,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/9622_0.csv.gz,,152531,,2026-12-24,집계
 9622_2,大專院校各校科系別學生數,2026-02-02 15:44:56,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9622,성공,68808,1433657,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/9622_2.csv.gz,,375730,,2026-12-24,집계
-9622_4,大專院校各校科系別學生數,2026-02-02 15:44:56,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9622,성공,19281,416183,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/9622_4.csv.gz,,108973,,2026-12-24,집계
-9627_0,高級中等學校應屆畢業生未升學未就業情形(按設立別分),2026-07-01 10:55:37,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9627,성공,354,16529,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/9627_0.csv.gz,,987,,2026-12-24,
+9622_4,大專院校各校科系別學生數,2026-02-02 15:44:56,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9622,성공,19281,416185,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/9622_4.csv.gz,,108978,,2026-12-24,집계
+9627_0,高級中等學校應屆畢業生未升學未就業情形(按設立別分),2026-07-01 10:55:37,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/9627,성공,354,12544,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/9627_0.csv.gz,,1960,,2026-12-24,집계
 31369_0,教育部補助高級中等以下學校防災校園建置計畫-各縣市獲補助學校名單,2024-08-27 09:59:45,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/31369,실패,,,,,,URLError: <urlopen error [Errno 101] Network is unreachable>,2026-12-24,
 31337_0,教育部補助高中等以上學校園節能資源及環境安全衛生計畫名單,2026-06-26 15:51:33,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/31337,성공,62,794,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/31337_0.csv.gz,,0,,2026-12-24,
 31443_0,國民小學概況—按學校所在縣市別分,2026-07-01 16:30:14,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/31443,성공,275,9299,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/31443_0.csv.gz,,0,,2026-12-24,
@@ -2268,7 +2268,7 @@
 46725_7,身心障礙類外籍學生國籍統計,2026-09-23 09:32:32,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/46725,성공,22,593,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/46725_7.csv.gz,,0,,2026-12-24,
 46725_8,身心障礙類外籍學生國籍統計,2026-09-23 09:32:32,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/46725,성공,22,597,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/46725_8.csv.gz,,0,,2026-12-24,
 46725_9,身心障礙類外籍學生國籍統計,2026-09-23 09:32:32,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/46725,성공,22,597,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/46725_9.csv.gz,,0,,2026-12-24,
-24728_0,大專校院弱勢學生助學計畫助學金學生數,2025-09-17 17:25:32,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/24728,성공,467,12198,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/24728_0.csv.gz,,68,,2026-12-24,집계
+24728_0,大專校院弱勢學生助學計畫助學金學生數,2025-09-17 17:25:32,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/24728,성공,467,12186,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/24728_0.csv.gz,,76,,2026-12-24,집계
 42489_0,臺灣學術網路無線漫遊(TANetRoaming)使用情形,2024-12-30 20:55:18,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/42489,성공,493,8917,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/42489_0.csv.gz,,0,,2026-12-24,
 43265_0,各學校/單位辦理高級中等以下學校及幼兒園教師進修活動課程時間,2025-12-19 16:20:28,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/43265,성공,12,569,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/43265_0.csv.gz,,0,,2026-12-24,
 43265_1,各學校/單位辦理高級中等以下學校及幼兒園教師進修活動課程時間,2025-12-19 16:20:28,政府資料開放授權條款-第1版,https://data.gov.tw/dataset/43265,성공,10,499,https://github.com/altarry-prog/edu-data/releases/download/world-taiwan-2/43265_1.csv.gz,,0,,2026-12-24,
