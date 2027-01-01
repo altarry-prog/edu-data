@@ -127,7 +127,7 @@ def foreign(d, name, r, http, put, body):
         why = world.private(name, r["id"])
         if why:
             raise world.Skip(why)
-        z, lines, gone, n = world.tidy(raw, ",", world.SOURCES[name][5], world.CHINESE.get(name, ()), name in world.FRENCH, name == "netherlands", world.gate(name, r), world.solo_ids(name, r["id"], http))
+        z, lines, gone, n = world.tidy(raw, ",", world.SOURCES[name][5], world.CHINESE.get(name, ()), name in world.FRENCH, name == "netherlands", world.gate(name, r), world.solo_ids(name, r["id"], http), world.listed(name, r["id"]))
     except world.Skip as e:   # 통째로 내릴 표
         if far:
             put(*r["자리"].split("/")[-2:], NOTICE)

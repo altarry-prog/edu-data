@@ -30,6 +30,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clean  # noqa: E402
 import release  # noqa: E402
+import shares  # noqa: E402
 import unit  # noqa: E402
 import world_unit  # noqa: E402
 
@@ -251,6 +252,15 @@ def private(name, i, path=None):
             return ((json.load(f).get("자료") or {}).get("world") or {}).get(f"{name}/{i}", {}).get("통째로 비공개", "")
     except OSError:
         return ""
+
+
+def listed(name, i, path=None):
+    """표를 열어 보고 적은 학생 수 칸과 덧셈 묶음. catalog/kid_cols.json 의 world > "원천/표 id"."""
+    try:
+        with open(path or os.path.join(ROOT, "catalog", "kid_cols.json"), encoding="utf-8") as f:
+            return (json.load(f).get("world") or {}).get(f"{name}/{i}") or {}
+    except OSError:
+        return {}
 
 
 class Skip(Exception):
@@ -816,8 +826,8 @@ def links(cols, rows, watch):
     return [[*sorted(p), t] for p, t in keep]
 
 
-def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, solos=()):
-    """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다.
+def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, solos=(), told=None):
+    """CSV 바이트 → (묶은 바이트, 줄 수, 뺀 칸, 가린 칸 수). 큰 표도 줄마다 흘려 처리한다. told 는 listed() 가 준 것.
     gate(칸, 줄, 뺀 칸) 는 줄 하나가 무엇인지 보고, 올리면 안 되는 표면 Skip 을 낸다."""
     head = b[:4000].lstrip().lower()
     if head.startswith((b"<!doctype", b"<html", b"<?xml", b"%pdf", b"pk\x03\x04")):
@@ -843,6 +853,11 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, so
     if solos and siren is None:
         raise RuntimeError("사업자번호 칸이 없어 개인사업자를 못 가림")
     keep = [i for i, c in enumerate(cols) if i not in names and not DROP.search(re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", c.strip()))]   # '姓    名' 도 뺀다
+    told = told or {}
+    lost = [c for c in [*told.get("칸", []), *told.get("함께", []), *(c for g in told.get("묶음", []) for c in g if c[0] not in "?!")] if c not in [cols[i] for i in keep]]
+    if lost:   # 원천이 칸 이름을 바꾸면 가릴 칸을 못 찾은 채 올라간다
+        raise RuntimeError(f"적어 둔 칸이 없음: {', '.join(lost[:3])}")
+    keep = [i for i in keep if cols[i] not in told.get("뺄 칸", [])]
     if any(re.search(r"reason for travel", c, re.I) for c in cols):   # 직원 출장 내역: 줄마다 직원 이름
         keep = [i for i in keep if cols[i].strip().lower() != "name"]
     if gate:
@@ -857,6 +872,7 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, so
         kid += [n for n, i in enumerate(keep) if n not in kid and (ZH_KID.search(cols[i]) or near and ZH_COUNT.search(cols[i])) and not ZH_KID_NOT.search(cols[i])]
     if org and french and any(FR_SCHOOL.search(c) for c in cols):
         kid += [n for n, i in enumerate(keep) if n not in kid and (FR_KID.search(cols[i].strip()) or FR_LEVEL.search(cols[i].strip())) and not FR_KID_NOT.search(cols[i])]
+    kid += [n for n, i in enumerate(keep) if n not in kid and cols[i] in told.get("칸", [])]
     home = [n for n, i in enumerate(keep) if SCHOOL.search(cols[i].strip())]
     more = [n for n, i in enumerate(keep) if home and n not in kid and SCHOOL_KID.search(cols[i].strip()) and not SCHOOL_NOT.search(cols[i])]
     if home and org:   # 칸 이름이 해(2009, 2010)뿐인 학교별 표: 100을 훌쩍 넘는 값이 있으면 출석률이 아니라 학생 수다
@@ -866,9 +882,17 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, so
     rate, pair = twins([cols[i] for i in keep], more)
     shown = [cols[i] for i in keep]
     after = list(itertools.islice(rd, 6000)) if kid or more else []   # 이미 가린 표를 다시 거를 때는 다 보이는 줄이 드물어 더 본다
-    sums = links(shown, [[r[i] if i < len(r) else "" for i in keep] for r in first + after if r], set(kid) | set(more))
-    spot = {f"c{n}": n for g in sums for n in g}   # 같은 이름의 칸이 둘일 수 있어 번호로 부른다
-    rule = {"칸": list(spot), "묶음": [[f"c{n}" for n in g] for g in sums]}
+    watch, seen = set(kid) | set(more), [[r[i] if i < len(r) else "" for i in keep] for r in first + after if r]
+    sums = links(shown, seen, watch)
+    count = small if home else clean.number
+    rels = shares.find(shown, seen, watch, count, lambda n: is_year(shown[n], (clean.number(r[n]) for r in seen)))
+    for g in told.get("묶음", []):   # '!' 로 시작하는 이름은 표에 없지만 빼면 나오는 사람 수
+        g = [c if c[0] in "?!" else shown.index(c) for c in g]
+        sums += [g] if g not in sums else []
+    ghost = any(n[0] == "!" for g in sums for n in g if isinstance(n, str))
+    also_hide = [shown.index(c) for c in told.get("함께", [])]
+    spot = {f"c{n}": n for g in sums for n in g if isinstance(n, int)}   # 같은 이름의 칸이 둘일 수 있어 번호로 부른다
+    rule = {"칸": list(spot), "묶음": [[f"c{n}" if isinstance(n, int) else n for n in g] for g in sums]}
     out, lines, hid = io.BytesIO(), 0, 0
     with gzip.GzipFile(fileobj=out, mode="wb", mtime=0, compresslevel=9 if len(b) < 5e7 else 6) as g, io.TextIOWrapper(g, encoding="utf-8", newline="") as t:
         w = csv.writer(t)
@@ -919,14 +943,19 @@ def tidy(b, sep=",", org=False, alt=(), french=False, dutch=False, gate=None, so
                 for m in also:
                     r[m] = clean.HID
                 hid += len(low) + len(also)
-            if sums and any(r[n] == clean.LOW or r[n] == clean.HID for n in spot.values()):
+            if sums and (ghost or any(r[n] == clean.LOW or r[n] == clean.HID for n in spot.values())):
                 (got,), m = clean.mask_listed([{c: r[n] for c, n in spot.items()}], rule)
                 for c, n in spot.items():
                     r[n] = got[c]
                 hid += m
                 for *part, t in sums:   # 합계가 9 이하인데 '<10' 이 아홉 칸이면 모두 1 이다. 더 가릴 칸이 없어 합계를 덮는다
-                    if r[t] == clean.LOW and sum(r[n] == clean.LOW for n in part) >= 9:
+                    if r[t] == clean.LOW and sum(r[n] == clean.LOW for n in part if isinstance(n, int)) >= 9:
                         r[t] = clean.HID
+            for n in also_hide if any(r[m] in (clean.LOW, clean.HID) for m in watch) else []:
+                if shares.figure(r[n]):
+                    r[n], hid = clean.HID, hid + 1
+            if rels:
+                hid += shares.mask(r, rels, watch, count)
             w.writerow(r)
             lines += 1
     if not lines:
@@ -1030,7 +1059,7 @@ def collect(name, root=ROOT, http=get, minutes=80, max_n=0, today=None, log=prin
             why = private(name, x["id"])
             if why:
                 raise Skip(why)
-            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH, name == "netherlands", gate(name, r), solo_ids(name, x["id"], http))
+            z, lines, gone, hid = tidy(x["load"](), x["sep"], org, CHINESE.get(name, ()), name in FRENCH, name == "netherlands", gate(name, r), solo_ids(name, x["id"], http), listed(name, x["id"]))
             if len(z) > SMALL or size + len(z) > SOURCE_FULL:
                 where = put(f"world-{name}", os.path.basename(f), z)
                 if os.path.exists(f):
