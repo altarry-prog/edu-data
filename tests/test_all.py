@@ -119,10 +119,38 @@ class Clean(unittest.TestCase):
 
     def test_names_in_brackets_of_listed_column(self):
         """업무 내용에 담당자 이름을 괄호로 적은 표: 괄호 속 이름과, 같은 이름이 글 다른 곳에 나온 것을 지운다. 학교 줄임말과 흔한 말은 둔다."""
-        rows = [{"업무내용": "서류 수합(홍길동)"}, {"업무내용": "점검(하남중, 방과후) 홍길동 주무관이 감. 홍길동전 읽기"}, {"업무내용": "협의(김철수, 이영희)"}]
-        got = [r["업무내용"] for r in clean.clean(rows, "15174146", "주간계획")[0]]
+        rows = [{"교육명": "서류 수합(홍길동)"}, {"교육명": "점검(하남중, 방과후) 홍길동 주무관이 감. 홍길동전 읽기"}, {"교육명": "협의(김철수, 이영희)"}]
+        got = [r["교육명"] for r in clean.clean(rows, "15090128", "주간계획")[0]]
         self.assertEqual(got, ["서류 수합([이름 지움])", "점검(하남중, 방과후) [이름 지움] 주무관이 감. 홍길동전 읽기", "협의([이름 지움], [이름 지움])"])
-        self.assertEqual(clean.clean(rows, "1", "주간계획")[0][0]["업무내용"], "서류 수합(홍길동)")   # 적어 둔 표만
+        self.assertEqual(clean.clean(rows, "1", "주간계획")[0][0]["교육명"], "서류 수합(홍길동)")   # 적어 둔 표만
+
+    def test_sample_names(self):
+        """강좌 표의 신청 이름 적는 법에 든 보기 이름을 지운다. 홍길동과 '학생명/학년' 은 둔다."""
+        go = lambda v: clean.clean([{"유의사항": v}], "1", "도서관 강좌 정보")[0][0]["유의사항"]  # noqa: E731
+        self.assertEqual(go("예: 이상록/매화초/1학년"), "예: [이름 지움]/매화초/1학년")
+        self.assertEqual(go("예_박지민(매화초/5학년)"), "예_[이름 지움](매화초/5학년)")
+        self.assertEqual(go("예:매화초/4학년/이상록"), "예:매화초/4학년/[이름 지움]")
+        for v in ("예: 홍길동/2학년", "학생명/학년 기재", "어린이이름/4학년"):
+            self.assertEqual(go(v), v)
+
+    def test_looked_table_beats_name(self):
+        """표를 직접 보고 사람 표가 아니라고 적은 자료는 이름에 '신청 정보' 가 있어도 거르기만 하고 올린다."""
+        rows = [{"프로그램명": "궁궐 배움", "대상": "초등", "문의": "강사 홍길동"}]
+        good, _, _, why = clean.clean(rows, "15177654", "국립고궁박물관_교육 신청 정보")
+        self.assertEqual((len(good), why), (1, ""))
+        self.assertNotIn("홍길동", str(good))
+        self.assertEqual(clean.clean(rows, "1", "국립고궁박물관_교육 신청 정보")[3], "사람마다 한 줄인 자료로 보임")
+
+    def test_class_size_decimals(self):
+        """합계를 가린 줄의 학급당 학생 수는 2.2999 같은 소수여도 가린다(학급 수를 곱하면 나온다)."""
+        a, b = "학급수 > 학생수 > 합계 > 계", "학급수 > 학생수 > 학급당학생수 > 계"
+        rows = [{"학교명": "가초", a: "7", "학급수 > 학생수 > 합계 > 남": "3", "학급수 > 학생수 > 합계 > 여": "4", b: "2.2999999999999998"}]
+        self.assertEqual(clean.clean(rows, "1", "학급 학생")[0][0][b], clean.HID)
+
+    def test_course_applicants_kept(self):
+        """강좌 신청자를 갈래로 나눈 수는 학생 칸도 그대로 둔다(7절 라)."""
+        r = {"교육강좌명": "독서", "신청인원": "12", "신청인원_일반": "9", "학생": "3", "교직원": "0"}
+        self.assertEqual(clean.clean([r], "15164904", "교육 강좌 정보")[0], [r])
 
     def test_new_name_columns(self):
         rows = [{"학교명": "가초", "교사명": "홍길동", "작성이름": "홍길동", "관리자아이디": "홍길동", "대학장": "홍길동"}]
@@ -1243,7 +1271,7 @@ class KidCols(unittest.TestCase):
 
     def test_catalog(self):
         for pk, r in clean.listed().items():
-            self.assertTrue(pk.isdigit() and r["까닭"] and r["칸"], pk)
+            self.assertTrue(pk.isdigit() and r["까닭"] and (r["칸"] or "가리지 않는다" in r["까닭"]), pk)
             for g in r.get("묶음", []):
                 self.assertLessEqual({c for c in g if c[0] not in "?!"}, set(r["칸"]), pk)
         got, _, n, _ = clean.clean([{"대학교": "가대", "학사": "3", "석사": "20"}], "15070981", "입학 지원자")

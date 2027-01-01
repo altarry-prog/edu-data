@@ -207,6 +207,22 @@ def scrub_josa(v, col=""):
     return CALL_NAME.sub(call, JOSA_NAME.sub(sub, v))
 
 
+# 신청 이름 적는 법의 보기: '홍길동(매화초/5학년)', '홍길동/매화초/1학년', '매화초/4학년/홍길동'(2027-01-01). 지어낸 이름인지 알 수 없어 지운다
+_CLASS = r"[가-힣]{1,10}(?:초|중|고|유|초등학교|중학교|고등학교|유치원)"
+SAMPLE_NAME = re.compile(rf"(?P<a>{_CLASS}\s*/\s*\d\s*학년\s*/\s*)(?P<m>[가-힣]{{3}})(?![가-힣])|(?<![가-힣])(?P<n>[가-힣]{{3}})(?=\s*[(（/]\s*(?:{_CLASS}\s*/\s*)?\d\s*학년)")
+
+
+def scrub_sample(v):
+    """강좌 표의 글에서 학교나 학년과 붙여 적은 이름을 지운다."""
+    if not isinstance(v, str) or "학년" not in v:
+        return v
+
+    def sub(m):
+        w = m["n"] or m["m"]
+        return m[0] if w in ("홍길동", "김철수") or not personal.is_name(w) or NOT_NAME.search(w) else (m["a"] or "") + personal.GONE
+    return SAMPLE_NAME.sub(sub, v)
+
+
 def scrub_names(v, col=""):
     """글 속 '교장 홍길동', '강사: 홍길동' 과 취임, 부임 줄의 사람 이름을 지운다. 책 제목 칸은 두고, 애매하면 이름으로 본다."""
     if not isinstance(v, str) or not v or TITLE.search(str(col)):
@@ -342,7 +358,7 @@ def hide_sums(r, groups, pairs):
                     n += 1
     if any(ALL.match(c.split(LEVEL)[-1]) and r.get(c) in (LOW, HID) for g in groups for c in g):   # 학급 수를 곱하면 가린 합계가 나온다
         for c in r:
-            if LEVEL in str(c) and MEAN.search(str(c)) and re.search(_KID, str(c)) and number(r[c]):
+            if LEVEL in str(c) and MEAN.search(str(c)) and re.search(_KID, str(c)) and re.fullmatch(r"\s*\d*[.,]?\d+\s*", str(r[c] or "")) and re.search(r"[1-9]", str(r[c])):   # 2.2999999 같은 소수도
                 r[c] = HID
                 n += 1
     return n
@@ -400,7 +416,7 @@ def mask_small(rows, name=""):
 def listed():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "catalog", "kid_cols.json")
     with open(path, encoding="utf-8") as f:
-        return {k: v for k, v in json.load(f).items() if isinstance(v, dict)}
+        return {k: v for k, v in json.load(f).items() if isinstance(v, dict) and k != "world"}   # world 는 world.listed 가 본다
 
 
 def pinned(sets, span):
@@ -461,6 +477,10 @@ def mask_listed(rows, rule):
                 span[i, c] = (1, 9) if r.get(c) == LOW else (10, 10 ** 9) if r.get(c) == HID else (v, v)
             span.update({(i, c): (0, 10 ** 9) for c in ghost})
         low, fixed = pinned(sets, span)
+        for g in sets:   # 우연히 맞아 덧셈으로 잘못 찾은 묶음이 서로 어긋나면 함께 본 셈이 멈추므로 하나씩도 본다
+            if any(span[k][0] != span[k][1] for k in g):
+                a, b = pinned([g], span)
+                low, fixed = low | a, fixed | b
         return {k for k, (a, b) in span.items() if a != b}, {k for k in low if k[1][0] != "?"}, fixed
     more, added = True, []
     while more:
@@ -567,6 +587,15 @@ def lost_head(cols):
 TEACHER = re.compile(r"강사|instrctr", re.I)
 
 
+def looked(pk):
+    """표를 직접 보고 사람 표가 아니라고 적어 둔 자료인가(catalog/row_unit.json '본 것'). 자료 이름만 보는 규칙보다 앞선다."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "catalog", "row_unit.json"), encoding="utf-8") as f:
+            return (json.load(f).get("본 것") or {}).get(str(pk), "사람") not in ("사람", "")
+    except (OSError, ValueError):
+        return False
+
+
 def scrub_teacher(rows, out):
     """강사 칸을 빼고 올릴 때, 같은 줄의 강좌 이름 같은 글에 그 이름이 또 있으면 함께 지운다('홍길동의 요가')."""
     cols = [c for c in dict.fromkeys(k for r in rows for k in r) if TEACHER.search(str(c))]
@@ -581,7 +610,7 @@ def scrub_teacher(rows, out):
 def clean(rows, pk, name=""):
     """원천 줄 → (올릴 줄, 뺀 칸, 가린 칸 수, 통째로 안 올리는 까닭)."""
     cols = list(dict.fromkeys(k for r in rows for k in r))
-    if (PEOPLE.search(name) or people_table(cols, name)) and "합성데이터" not in name:
+    if (PEOPLE.search(name) and not looked(pk) or people_table(cols, name)) and "합성데이터" not in name:
         return [], cols, 0, "사람마다 한 줄인 자료로 보임"
     if lost_head(cols):
         return [], cols, 0, "머리글이 없어 학생 수 칸을 가릴 수 없음"
@@ -591,7 +620,7 @@ def clean(rows, pk, name=""):
         out = [{k: scrub_near(v) for k, v in r.items()} for r in out]
     out = [{k: MAIL_WIDE.sub("[메일 지움]", v) if isinstance(v, str) and "@" in v and "홈페이지" in str(k) else v for k, v in r.items()} for r in out]
     if josa_table(name):
-        out = [{k: scrub_josa(v, k) for k, v in r.items()} for r in out]
+        out = [{k: scrub_sample(scrub_josa(v, k)) for k, v in r.items()} for r in out]
         out = scrub_teacher(rows, out)
     out, gone, why = personal.apply("portal_files", pk, out)
     if why:
